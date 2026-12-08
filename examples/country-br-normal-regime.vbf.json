@@ -1,0 +1,145 @@
+{
+  "$schema": "vbf/0",
+  "name": "Lanchonete da Esquina: menu with table orders, Pix and NFC-e",
+  "uses": ["app@0.1.0", "food@0.1.0", "country-br@0.1.0"],
+  "needs": ["orders", "payments", "fiscal"],
+  "roles": { "staff": { "login": true, "says": "Kitchen and counter team" } },
+  "data": {
+    "Business": { "kind": "country-br:Business", "access": { "read": ["anyone"], "write": ["staff"] } },
+    "Item": { "kind": "food:MenuItem", "access": { "read": ["anyone"], "write": ["staff"] } },
+    "Table": { "kind": "food:Table", "access": { "read": ["anyone"], "write": ["staff"] } },
+    "Order": { "kind": "food:Order", "access": { "read": ["staff"], "write": ["anyone", "staff"] } },
+    "Tax": { "kind": "country-br:ItemTax", "access": { "read": ["staff"], "write": ["staff"] } }
+  },
+  "records": {
+    "Business": [
+      {
+        "id": "main",
+        "legal_name": "Lanchonete da Esquina Ltda",
+        "cnpj": "12ABC34501DE35",
+        "state": "SP",
+        "tax_regime": "normal",
+        "privacy": { "contact": "privacidade@lanchonete.example" }
+      }
+    ],
+    "Item": [
+      {
+        "id": "burger",
+        "name": "Burger",
+        "section": "Burgers",
+        "description": "Bun, 150 g beef patty, cheese and salad",
+        "price": 2890,
+        "allergens": ["gluten", "lactose"],
+        "featured": true,
+        "options": [
+          {
+            "id": "doneness",
+            "name": "Doneness",
+            "required": true,
+            "max": 1,
+            "choices": [
+              { "id": "rare", "name": "Rare", "price": 0 },
+              { "id": "medium", "name": "Medium", "price": 0 },
+              { "id": "well-done", "name": "Well done", "price": 0 }
+            ]
+          },
+          {
+            "id": "extras",
+            "name": "Extras",
+            "required": false,
+            "max": 2,
+            "choices": [{ "id": "bacon", "name": "Bacon", "price": 600 }, { "id": "egg", "name": "Egg", "price": 300 }]
+          }
+        ]
+      },
+      {
+        "id": "veggie-burger",
+        "name": "Veggie burger",
+        "section": "Burgers",
+        "description": "Chickpea patty, lettuce and tomato",
+        "price": 3190,
+        "allergens": ["gluten"],
+        "diet": ["vegan"]
+      },
+      {
+        "id": "fries",
+        "name": "Fries",
+        "section": "Burgers",
+        "description": "300 g portion",
+        "price": 1990,
+        "diet": ["vegan", "gluten-free"]
+      },
+      {
+        "id": "soda",
+        "name": "Soda can",
+        "section": "Drinks",
+        "description": "350 ml",
+        "price": 700,
+        "options": [
+          {
+            "id": "flavor",
+            "name": "Flavor",
+            "required": true,
+            "max": 1,
+            "choices": [{ "id": "cola", "name": "Cola", "price": 0 }, { "id": "guarana", "name": "Guarana", "price": 0 }]
+          }
+        ]
+      },
+      {
+        "id": "juice",
+        "name": "Fresh juice",
+        "section": "Drinks",
+        "description": "500 ml, orange or lime",
+        "price": 1200,
+        "diet": ["vegan"]
+      },
+      {
+        "id": "pudding",
+        "name": "Caramel pudding",
+        "section": "Desserts",
+        "description": "One slice",
+        "price": 1100,
+        "allergens": ["lactose", "egg"],
+        "diet": ["vegetarian", "gluten-free"]
+      }
+    ],
+    "Table": [
+      { "id": "t1", "label": "Table 1" },
+      { "id": "t2", "label": "Table 2" },
+      { "id": "t3", "label": "Table 3" },
+      { "id": "t4", "label": "Table 4" },
+      { "id": "t5", "label": "Table 5" },
+      { "id": "t6", "label": "Table 6" }
+    ],
+    "Order": [],
+    "Tax": [
+      { "id": "burger", "ncm": "21069090", "cfop": "5102", "origin": 0, "icms": "00" },
+      { "id": "veggie-burger", "ncm": "21069090", "cfop": "5102", "origin": 0, "icms": "00" },
+      { "id": "fries", "ncm": "21069090", "cfop": "5102", "origin": 0, "icms": "00" },
+      { "id": "soda", "ncm": "21069090", "cfop": "5102", "origin": 0, "icms": "00" },
+      { "id": "juice", "ncm": "21069090", "cfop": "5102", "origin": 0, "icms": "00" },
+      { "id": "pudding", "ncm": "21069090", "cfop": "5102", "origin": 0, "icms": "00" }
+    ]
+  },
+  "parts": [
+    {
+      "id": "menu",
+      "kind": "app:Screen",
+      "title": "Corner Diner",
+      "start": true,
+      "children": ["welcome", "dishes", "cart"]
+    },
+    { "id": "welcome", "kind": "app:Text", "text": "Choose, order from your table and pay with Pix." },
+    { "id": "dishes", "kind": "food:Menu", "items": "Item" },
+    {
+      "id": "cart",
+      "kind": "food:Cart",
+      "orders": "Order",
+      "tables": "Table",
+      "pay": { "call": "payments.charge", "with": { "amount": { "expr": "order.total" } } }
+    },
+    { "id": "kitchen", "kind": "app:Screen", "title": "Kitchen", "role": "staff", "children": ["queue", "to-menu"] },
+    { "id": "queue", "kind": "food:Kitchen", "orders": "Order" },
+    { "id": "to-menu", "kind": "app:Button", "label": "Open the menu", "on": { "go": "menu" } }
+  ]
+}
