@@ -1,0 +1,23 @@
+[package]
+name = "vbf"
+description = "Read, edit, explain and draw files in the Verifiable Build Format (VBF)."
+keywords = ["vbf", "a2ui", "no-code", "agents", "verification"]
+categories = ["parser-implementations", "data-structures", "gui"]
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+json-patch.workspace = true
+
+[dev-dependencies]
+jsonschema.workspace = true
+
+[lints]
+workspace = true
