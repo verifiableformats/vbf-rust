@@ -1,0 +1,18 @@
+Table list
+
+It uses the packs app 0.1.0 and food 0.1.0.
+
+People
+- Anyone: every screen without a role.
+- staff, who signs in.
+
+Data
+- Table: tables. Anyone reads them; staff writes them. 2 to start with.
+
+Screens
+1. Tables, the first screen, for anyone:
+   - a list of Table showing label
+   - a button "About" that opens About
+2. About, for anyone:
+   - the text "Tables of the diner."
+   - a button "Back" that goes back
