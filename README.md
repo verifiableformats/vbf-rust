@@ -57,8 +57,10 @@ cargo fmt --all --check
 ```
 
 The A2UI schemas come from the npm package `@a2ui/web_core` and are kept in `target/`, never in the repository.
-`examples/` is copied from the [vbf](https://github.com/verifiableformats/vbf) repository; `examples/SOURCE.md` names
-the commit. Run `scripts/sync-examples.sh path/to/vbf` to copy them again.
+`examples/` is copied from the [vbf](https://github.com/verifiableformats/vbf) repository and the repository of each
+pack, such as [vbf-pack-food](https://github.com/verifiableformats/vbf-pack-food); `examples/SOURCE.md` names the
+commits. Run `scripts/sync-examples.sh path/to/vbf path/to/packs`, with each pack cloned into `packs/<id>`, to copy them
+again.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org) and are signed off under the
 [Developer Certificate of Origin](https://developercertificate.org) (`git commit -s`).
