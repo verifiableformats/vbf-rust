@@ -1,0 +1,21 @@
+Corner Diner: menu with table orders and Pix
+
+Usa os pacotes app 0.1.0 e food 0.1.0, e precisa dos blocos orders e payments.
+
+Pessoas
+- Qualquer pessoa: toda tela sem papel.
+- staff, que entra com login: Kitchen and counter team.
+
+Dados
+- Item: itens do cardápio. Qualquer pessoa lê; staff escreve. Começa com 6.
+- Table: mesas. Qualquer pessoa lê; staff escreve. Começa com 6.
+- Order: pedidos. Staff lê; qualquer pessoa e staff escrevem. Começa sem nenhum.
+
+Telas
+1. Corner Diner, a primeira tela, para qualquer pessoa:
+   - o texto "Choose, order from your table and pay with Pix."
+   - o cardápio de Item, em 3 seções: Burgers, Drinks, Desserts
+   - o carrinho de Order para cada Table, pago chamando payments.charge
+2. Kitchen, para staff:
+   - a fila da cozinha de Order
+   - um botão "Open the menu" que abre Corner Diner

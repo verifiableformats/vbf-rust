@@ -1,0 +1,93 @@
+{
+  "$schema": "vbf/0",
+  "name": "Corner Diner",
+  "uses": ["app@0.1.0", "food@0.1.0"],
+  "needs": ["orders", "payments"],
+  "roles": { "staff": { "login": true, "says": "Kitchen and counter team" } },
+  "data": {
+    "Item": { "kind": "food:MenuItem", "access": { "read": ["anyone"], "write": ["staff"] } },
+    "Table": { "kind": "food:Table", "access": { "read": ["anyone"], "write": ["staff"] } },
+    "Order": { "kind": "food:Order", "access": { "read": ["staff"], "write": ["anyone", "staff"] } }
+  },
+  "records": {
+    "Item": [
+      {
+        "id": "burger",
+        "name": "Burger",
+        "section": "Burgers",
+        "price": 2890,
+        "allergens": ["gluten", "lactose"],
+        "options": [
+          {
+            "id": "doneness",
+            "name": "Doneness",
+            "required": true,
+            "max": 1,
+            "choices": [
+              { "id": "rare", "name": "Rare", "price": 0 },
+              { "id": "well-done", "name": "Well done", "price": 0 }
+            ]
+          },
+          {
+            "id": "extras",
+            "name": "Extras",
+            "required": false,
+            "max": 2,
+            "choices": [
+              { "id": "bacon", "name": "Bacon", "price": 600 },
+              { "id": "egg", "name": "Egg", "price": 300 }
+            ]
+          }
+        ]
+      },
+      { "id": "fries", "name": "Fries", "section": "Sides", "price": 1990, "diet": ["vegan", "gluten-free"] }
+    ],
+    "Table": [{ "id": "t1", "label": "Table 1" }, { "id": "t2", "label": "Table 2" }],
+    "Order": [
+      {
+        "id": "o1",
+        "table": "t1",
+        "status": "placed",
+        "lines": [
+          {
+            "item": "burger",
+            "quantity": 2,
+            "choices": [{ "option": "doneness", "choice": "rare" }, { "option": "extras", "choice": "bacon" }],
+            "unit_price": 3490,
+            "total": 6980
+          },
+          { "item": "fries", "quantity": 1, "choices": [], "unit_price": 1990, "total": 1990 }
+        ],
+        "total": 8970
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "menu",
+      "kind": "app:Screen",
+      "title": "Menu",
+      "start": true,
+      "children": ["welcome", "dishes", "cart"]
+    },
+    { "id": "welcome", "kind": "app:Text", "text": "Order from your table." },
+    { "id": "dishes", "kind": "food:Menu", "items": "Item" },
+    {
+      "id": "cart",
+      "kind": "food:Cart",
+      "orders": "Order",
+      "tables": "Table",
+      "pay": { "call": "payments.charge", "with": { "amount": { "expr": "order.total" } } }
+    },
+    {
+      "id": "kitchen",
+      "kind": "app:Screen",
+      "title": "Kitchen",
+      "role": "staff",
+      "children": ["queue", "tables", "to-menu"]
+    },
+    { "id": "queue", "kind": "food:Kitchen", "orders": "Order" },
+    { "id": "tables", "kind": "app:List", "source": "Table", "show": ["label"] },
+    { "id": "to-menu", "kind": "app:Button", "label": "Open the menu", "on": { "go": "menu" } }
+  ]
+}

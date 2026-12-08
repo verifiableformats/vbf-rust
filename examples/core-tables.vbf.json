@@ -1,0 +1,16 @@
+{
+  "$schema": "vbf/0",
+  "name": "Table list",
+  "uses": ["app@0.1.0", "food@0.1.0"],
+  "roles": { "staff": { "login": true } },
+  "data": { "Table": { "kind": "food:Table", "access": { "read": ["anyone"], "write": ["staff"] } } },
+  "records": { "Table": [{ "id": "t1", "label": "Table 1" }, { "id": "t2", "label": "Table 2" }] },
+  "parts": [
+    { "id": "home", "kind": "app:Screen", "title": "Tables", "start": true, "children": ["tables", "about"] },
+    { "id": "tables", "kind": "app:List", "source": "Table", "show": ["label"] },
+    { "id": "about", "kind": "app:Button", "label": "About", "on": { "go": "info" } },
+    { "id": "info", "kind": "app:Screen", "title": "About", "children": ["note", "back"] },
+    { "id": "note", "kind": "app:Text", "text": "Tables of the diner." },
+    { "id": "back", "kind": "app:Button", "label": "Back", "on": { "back": true } }
+  ]
+}

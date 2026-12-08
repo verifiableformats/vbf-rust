@@ -1,0 +1,9 @@
+{
+  "$schema": "vbf/0",
+  "name": "Hello",
+  "uses": ["app@0.1.0"],
+  "parts": [
+    { "id": "home", "kind": "app:Screen", "title": "Hello", "start": true, "children": ["hello"] },
+    { "id": "hello", "kind": "app:Text", "text": "Hello, world." }
+  ]
+}

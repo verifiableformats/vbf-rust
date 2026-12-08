@@ -1,0 +1,21 @@
+Corner Diner: menu with table orders and Pix
+
+It uses the packs app 0.1.0 and food 0.1.0, and needs the orders and payments blocks.
+
+People
+- Anyone: every screen without a role.
+- staff, who signs in: Kitchen and counter team.
+
+Data
+- Item: menu items. Anyone reads them; staff writes them. 6 to start with.
+- Table: tables. Anyone reads them; staff writes them. 6 to start with.
+- Order: orders. Staff reads them; anyone and staff write them. None to start with.
+
+Screens
+1. Corner Diner, the first screen, for anyone:
+   - the text "Choose, order from your table and pay with Pix."
+   - the menu of Item, in 3 sections: Burgers, Drinks, Desserts
+   - the cart of Order for each Table, paid by calling payments.charge
+2. Kitchen, for staff:
+   - the kitchen queue of Order
+   - a button "Open the menu" that opens Corner Diner
