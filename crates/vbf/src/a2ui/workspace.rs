@@ -256,9 +256,9 @@ pub(super) fn board(
                     Some(lane) => {
                         let name = label(lane);
                         let label = if arrow_first {
-                            format!("← {name}")
+                            format!("←\u{a0}{name}")
                         } else {
-                            format!("{name} →")
+                            format!("{name}\u{a0}→")
                         };
                         json!([{ "record": record_id, "value": lane.get("value").cloned().unwrap_or_default(),
                                  "label": label }])
@@ -299,7 +299,7 @@ pub(super) fn board(
             &heading,
             path(&format!("/parts/{id}/lanes/{index}/title")),
         ));
-        surface.add(json!({ "id": cards, "component": "List",
+        surface.add(json!({ "id": cards, "component": "List", "align": "stretch",
                             "children": { "path": format!("/parts/{id}/lanes/{index}/cards"), "componentId": card } }));
     }
     board_card(surface, part, &card);

@@ -212,13 +212,13 @@ fn a_board_has_a_lane_per_value_and_moves_cards_with_buttons() {
     assert_eq!(
         lanes[0]["cards"][0],
         json!({ "id": "t1", "title": "Plan", "fields": "Ana", "back": [],
-                "forward": [{ "record": "t1", "value": "doing", "label": "Doing →" }] })
+                "forward": [{ "record": "t1", "value": "doing", "label": "Doing\u{a0}→" }] })
     );
     assert_eq!(lanes[1]["cards"][0]["fields"], "Dec 12, 2026");
     assert_eq!(
         lanes[2]["cards"][0],
         json!({ "id": "t3", "title": "Ship", "fields": "", "forward": [],
-                "back": [{ "record": "t3", "value": "doing", "label": "← Doing" }] })
+                "back": [{ "record": "t3", "value": "doing", "label": "←\u{a0}Doing" }] })
     );
 }
 
