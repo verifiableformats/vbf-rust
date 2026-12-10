@@ -1,28 +1,41 @@
 //! Drawing screens as [A2UI](https://a2ui.org) 1.0 messages, on the basic catalog.
 //!
 //! Each screen of a file becomes one surface, sent as three messages: `createSurface`, `updateComponents` and
-//! `updateDataModel`. A file never names A2UI components: this module chooses them from the kinds of the parts.
+//! `updateDataModel`. A file never names A2UI components: this module chooses them from the kinds of the parts, and
+//! uses only the basic catalog, so every A2UI renderer draws every part.
+//!
+//! The data model of a surface has three groups:
+//!
+//! | Path              | What it holds                                                                     |
+//! | ----------------- | --------------------------------------------------------------------------------- |
+//! | `/state`          | The state of the screen; fields are bound to it.                                  |
+//! | `/views/<part>`   | What a person sets that is not state: a table's `query`, a choice of one's `value`. |
+//! | `/parts/<part>`   | What a part shows: rows, lanes, computed texts, and whether checks hold.          |
 //!
 //! Pressing something sends an A2UI event whose name is the id of the part, so the runtime finds the action in the
-//! file:
+//! file ([`crate::run::Session`] runs them):
 //!
-//! | Event name     | Sent by                                   | Context                                  |
-//! | -------------- | ----------------------------------------- | ---------------------------------------- |
-//! | a button's id  | `app:Button`                              | nothing                                  |
-//! | a list's id    | a row of an `app:List` with `on_select`   | `record`                                 |
-//! | a menu's id    | an item of a `food:Menu`                  | `item`: the runtime answers with [`item`] |
-//! | `<menu>.add`   | the item surface                          | `item`, and `choices` by option          |
-//! | `<menu>.close` | the item surface                          | nothing                                  |
-//! | a cart's id    | the pay button of a `food:Cart`           | `table`, when the screen has one         |
-//! | a kitchen's id | an order of a `food:Kitchen`              | `order` and its next `status`            |
+//! | Event name     | Sent by                                         | Context                                  |
+//! | -------------- | ----------------------------------------------- | ---------------------------------------- |
+//! | a button's id  | `app:Button`                                    | nothing                                  |
+//! | a part's id    | a row, card or entry of a list, table, board or calendar with `on_select` | `record`       |
+//! | `<board>.move` | the buttons that move a card of a `workspace:Board` | `record` and the lane's `value`      |
+//! | `<cal>.month`  | the buttons beside the title of a `workspace:Calendar` | `shift`: `-1` or `1`              |
+//! | a menu's id    | an item of a `food:Menu`                        | `item`: the runtime answers with [`item`] |
+//! | `<menu>.add`   | the item surface                                | `item`, and `choices` by option          |
+//! | `<menu>.close` | the item surface                                | nothing                                  |
+//! | a cart's id    | the pay button of a `food:Cart`                 | `table`, when the screen has one         |
+//! | a kitchen's id | an order of a `food:Kitchen`                    | `order` and its next `status`            |
 
 mod app;
 mod food;
+mod workspace;
 
 use std::fmt;
 
 use serde_json::{Map, Value, json};
 
+use crate::expr::Scope;
 use crate::file::{File, Part};
 use crate::locale::Locale;
 
@@ -38,16 +51,55 @@ pub struct Options {
     locale: Locale,
     table: Option<String>,
     records: Option<Map<String, Value>>,
+    user: Option<Value>,
+    state: Option<Map<String, Value>>,
+    views: Map<String, Value>,
+    today: Option<String>,
 }
 
 impl Options {
-    /// Draws in this locale, with the records the file starts with and no table.
+    /// Draws in this locale, with the records the file starts with, nobody signed in, no table, the state each
+    /// screen starts with and every view as it starts.
     pub fn new(locale: Locale) -> Self {
         Self {
             locale,
             table: None,
             records: None,
+            user: None,
+            state: None,
+            views: Map::new(),
+            today: None,
         }
+    }
+
+    /// Draws for a person who signed in: an object with their `id` and `role`, read by expressions as `user`.
+    #[must_use]
+    pub fn user(mut self, user: Value) -> Self {
+        self.user = Some(user);
+        self
+    }
+
+    /// Draws a screen with this state instead of the one it starts with. Names the state does not hold keep their
+    /// start.
+    #[must_use]
+    pub fn state(mut self, state: Map<String, Value>) -> Self {
+        self.state = Some(state);
+        self
+    }
+
+    /// Draws with what a person set on views that are not state, by part: what a table is searched for
+    /// (`{"query": ...}`) and the month a calendar shows (`{"month": "2026-12"}`).
+    #[must_use]
+    pub fn views(mut self, views: Map<String, Value>) -> Self {
+        self.views = views;
+        self
+    }
+
+    /// Draws on this day, written `YYYY-MM-DD`: a calendar opens on its month. Expressions never read it.
+    #[must_use]
+    pub fn today(mut self, day: impl Into<String>) -> Self {
+        self.today = Some(day.into());
+        self
     }
 
     /// Draws for a person at this table, so a cart shows that table's order.
@@ -76,6 +128,13 @@ pub enum DrawError {
     NotAMenu(String),
     /// The menu has no item with this id.
     NoItem(String),
+    /// An expression of the part could not be evaluated.
+    Expression {
+        /// The id of the part.
+        part: String,
+        /// Why.
+        says: String,
+    },
     /// The part is of a kind this crate does not draw.
     Kind {
         /// The id of the part.
@@ -92,6 +151,9 @@ impl fmt::Display for DrawError {
             Self::NotAScreen(id) => write!(f, "the part {id} is not a screen"),
             Self::NotAMenu(id) => write!(f, "the part {id} is not a menu"),
             Self::NoItem(id) => write!(f, "there is no item {id}"),
+            Self::Expression { part, says } => {
+                write!(f, "an expression of the part {part} fails: {says}")
+            }
             Self::Kind { part, kind } => {
                 write!(
                     f,
@@ -110,13 +172,25 @@ impl std::error::Error for DrawError {}
 ///
 /// When the file has no such screen, or the screen holds a part this crate cannot draw.
 pub fn screen(file: &File, id: &str, options: &Options) -> Result<Vec<Value>, DrawError> {
+    Ok(surface(file, id, options)?.messages(id))
+}
+
+/// Draws a screen of the file as a surface, without its messages.
+pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surface, DrawError> {
     let part = file
         .part(id)
         .ok_or_else(|| DrawError::NoPart(id.to_owned()))?;
     if part.kind() != "app:Screen" {
         return Err(DrawError::NotAScreen(id.to_owned()));
     }
-    let draw = Draw { file, options };
+    let state = state(part, options.state.as_ref());
+    let draw = Draw {
+        file,
+        options,
+        scope: Scope::new(&records(file, options), options.user.as_ref())
+            .with("state", Value::Object(state.clone())),
+        state,
+    };
     let mut surface = Surface::default();
     let title = format!("{}Title", component_id(id));
     let mut children = vec![Value::String(title.clone())];
@@ -126,14 +200,60 @@ pub fn screen(file: &File, id: &str, options: &Options) -> Result<Vec<Value>, Dr
         "text": format!("# {}", part.text("title").unwrap_or(id)),
     }));
     for child in part.texts("children") {
-        let child = file
-            .part(child)
-            .ok_or_else(|| DrawError::NoPart(child.to_owned()))?;
-        draw.part(&mut surface, child)?;
-        children.push(Value::String(component_id(child.id())));
+        children.push(Value::String(draw.child(&mut surface, child)?));
     }
     surface.add(json!({ "id": "root", "component": "Column", "children": children }));
-    Ok(surface.messages(id))
+    surface
+        .data
+        .insert("state".into(), Value::Object(draw.state.clone()));
+    Ok(surface)
+}
+
+/// The state a screen is drawn with: what the options hold, else its `start`, else empty by its type.
+pub(crate) fn state(screen: Part<'_>, given: Option<&Map<String, Value>>) -> Map<String, Value> {
+    let mut state = Map::new();
+    if let Some(names) = screen.get("state").and_then(Value::as_object) {
+        for (name, declared) in names {
+            let value = given
+                .and_then(|given| given.get(name))
+                .cloned()
+                .or_else(|| declared.get("start").cloned())
+                .unwrap_or_else(|| {
+                    empty(
+                        declared
+                            .get("type")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                    )
+                });
+            state.insert(name.clone(), value);
+        }
+    }
+    state
+}
+
+/// The value a state name of a type starts with when it has no `start`.
+fn empty(kind: &str) -> Value {
+    match kind {
+        "boolean" => Value::Bool(false),
+        "integer" | "number" => json!(0),
+        "array" => json!([]),
+        "object" => json!({}),
+        "null" => Value::Null,
+        _ => Value::String(String::new()),
+    }
+}
+
+/// Every entity's records the screen is drawn with: the runtime's when the options hold them, else the file's.
+fn records(file: &File, options: &Options) -> Map<String, Value> {
+    if let Some(records) = &options.records {
+        return records.clone();
+    }
+    file.as_value()
+        .get("records")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// Draws the surface of one item of a menu, where a person makes the item's choices.
@@ -155,7 +275,12 @@ pub fn item(
     if part.kind() != "food:Menu" {
         return Err(DrawError::NotAMenu(menu.to_owned()));
     }
-    let draw = Draw { file, options };
+    let draw = Draw {
+        file,
+        options,
+        scope: Scope::new(&records(file, options), options.user.as_ref()),
+        state: Map::new(),
+    };
     food::item(&draw, part, item)
 }
 
@@ -163,6 +288,9 @@ pub fn item(
 struct Draw<'a> {
     file: &'a File,
     options: &'a Options,
+    /// What expressions read: the records, the person and the state of the screen.
+    scope: Scope,
+    state: Map<String, Value>,
 }
 
 impl<'a> Draw<'a> {
@@ -188,11 +316,74 @@ impl<'a> Draw<'a> {
             .map_or(&[], |entity| self.records(entity))
     }
 
-    fn part(&self, surface: &mut Surface, part: Part<'_>) -> Result<(), DrawError> {
+    /// The value of a field of a part that may be an expression.
+    fn value(&self, part: Part<'_>, value: &Value) -> Result<Value, DrawError> {
+        self.scope
+            .value(value)
+            .map_err(|says| DrawError::Expression {
+                part: part.id().to_owned(),
+                says,
+            })
+    }
+
+    /// Whether a condition of a part holds; a part without it holds.
+    fn holds(&self, part: Part<'_>, field: &str) -> Result<bool, DrawError> {
+        self.scope
+            .holds(part.get(field))
+            .map_err(|says| DrawError::Expression {
+                part: part.id().to_owned(),
+                says,
+            })
+    }
+
+    /// What a person set on a view of a part, such as the query of a table.
+    fn view(&self, part: &str, name: &str) -> Option<&'a Value> {
+        self.options.views.get(part)?.get(name)
+    }
+
+    /// Draws a part held by a screen or a container, and gives the id of its component.
+    fn child(&self, surface: &mut Surface, id: &str) -> Result<String, DrawError> {
+        let part = self
+            .file
+            .part(id)
+            .ok_or_else(|| DrawError::NoPart(id.to_owned()))?;
+        let cid = component_id(id);
+        if part.get("visible").is_none() {
+            self.part(surface, part, &cid)?;
+            return Ok(cid);
+        }
+        // A part that may be hidden sits in a column repeated over a list of none or one, which basic A2UI can do.
+        let shown = format!("{cid}Shown");
+        let show = if self.holds(part, "visible")? {
+            json!([{}])
+        } else {
+            json!([])
+        };
+        surface.part_data(id, "show", show);
+        surface.add(json!({
+            "id": cid,
+            "component": "Column",
+            "children": { "path": format!("/parts/{id}/show"), "componentId": shown },
+        }));
+        self.part(surface, part, &shown)?;
+        Ok(cid)
+    }
+
+    fn part(&self, surface: &mut Surface, part: Part<'_>, cid: &str) -> Result<(), DrawError> {
         match part.kind() {
-            "app:Text" => app::plain_text(surface, part),
-            "app:Button" => app::action_button(surface, part),
-            "app:List" => app::list(self, surface, part),
+            "app:Text" => app::text_part(self, surface, part, cid)?,
+            "app:Image" => app::image(self, surface, part, cid)?,
+            "app:Button" => app::action_button(self, surface, part, cid)?,
+            "app:List" => app::list(self, surface, part, cid),
+            "app:Row" | "app:Column" | "app:Card" => app::container(self, surface, part, cid)?,
+            "app:Tabs" => app::tabs(self, surface, part, cid)?,
+            "app:TextField" | "app:Choice" | "app:DateField" | "app:CheckBox" => {
+                app::field(self, surface, part, cid)?;
+            }
+            "workspace:Metric" => workspace::metric(self, surface, part, cid)?,
+            "workspace:Table" => workspace::table(self, surface, part, cid)?,
+            "workspace:Board" => workspace::board(self, surface, part, cid)?,
+            "workspace:Calendar" => workspace::calendar(self, surface, part, cid),
             "food:Menu" => food::menu(self, surface, part),
             "food:Cart" => food::cart(self, surface, part),
             "food:Kitchen" => food::kitchen(self, surface, part),
@@ -208,8 +399,11 @@ impl<'a> Draw<'a> {
 }
 
 /// The components and data of one surface.
+///
+/// Its data model holds `state`, the state of the screen; `views`, what a person sets that is not state, by part;
+/// and `parts`, what the parts show, by part.
 #[derive(Default)]
-struct Surface {
+pub(crate) struct Surface {
     components: Vec<Value>,
     data: Map<String, Value>,
 }
@@ -219,11 +413,41 @@ impl Surface {
         self.components.push(component);
     }
 
+    /// Sets data of the surface, at the top of its data model.
     fn data(&mut self, key: &str, value: Value) {
         self.data.insert(key.to_owned(), value);
     }
 
-    fn messages(mut self, id: &str) -> Vec<Value> {
+    /// Sets a value a part shows, at `/parts/<part>/<name>`.
+    fn part_data(&mut self, part: &str, name: &str, value: Value) {
+        self.group("parts", part).insert(name.to_owned(), value);
+    }
+
+    /// Sets a value a person sets on a view of a part, at `/views/<part>/<name>`.
+    fn view_data(&mut self, part: &str, name: &str, value: Value) {
+        self.group("views", part).insert(name.to_owned(), value);
+    }
+
+    fn group(&mut self, group: &str, part: &str) -> &mut Map<String, Value> {
+        let group = self
+            .data
+            .entry(group)
+            .or_insert_with(|| Value::Object(Map::new()));
+        let part = group
+            .as_object_mut()
+            .expect("a group is an object")
+            .entry(part)
+            .or_insert_with(|| Value::Object(Map::new()));
+        part.as_object_mut().expect("a part's data is an object")
+    }
+
+    /// The data model of the surface.
+    pub(crate) fn data_model(&self) -> &Map<String, Value> {
+        &self.data
+    }
+
+    /// The three messages that create the surface, with this id.
+    pub(crate) fn messages(mut self, id: &str) -> Vec<Value> {
         // The root first, then the rest in the order they were drawn, so a reader meets a parent before its children.
         if let Some(root) = self
             .components

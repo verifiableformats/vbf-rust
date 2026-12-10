@@ -1,0 +1,46 @@
+{
+  "$schema": "vbf/0",
+  "name": "Table list",
+  "uses": ["app@0.1.0", "food@0.1.0"],
+  "needs": ["data"],
+  "roles": { "staff": { "login": true } },
+  "data": { "Table": { "kind": "food:Table", "access": { "read": ["anyone"], "write": ["staff"] } } },
+  "records": { "Table": [{ "id": "t1", "label": "Table 1" }] },
+  "parts": [
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Tables",
+      "start": true,
+      "state": { "added": { "type": "boolean", "start": false } },
+      "children": ["tables", "add", "help"]
+    },
+    {
+      "id": "tables",
+      "kind": "app:List",
+      "source": "Table",
+      "show": ["label"],
+      "on_select": { "remove": "Table", "record": { "expr": "item.id" } }
+    },
+    {
+      "id": "add",
+      "kind": "app:Button",
+      "label": "Add a table",
+      "on": {
+        "do": [
+          { "save": "Table", "values": { "label": { "expr": "'Table ' + string(size(records.Table) + 1)" } } },
+          { "set": "/added", "to": { "expr": "true" } },
+          { "go": "info" }
+        ]
+      }
+    },
+    {
+      "id": "help",
+      "kind": "app:Button",
+      "label": "Help",
+      "on": { "open": { "expr": "'https://example.org/help'" } }
+    },
+    { "id": "info", "kind": "app:Screen", "title": "Added", "children": ["back"] },
+    { "id": "back", "kind": "app:Button", "label": "Back", "on": { "back": true } }
+  ]
+}

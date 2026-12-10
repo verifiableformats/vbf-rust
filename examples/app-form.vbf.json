@@ -1,0 +1,120 @@
+{
+  "$schema": "vbf/0",
+  "name": "Tables",
+  "uses": ["app@0.1.0", "food@0.1.0"],
+  "needs": ["data"],
+  "data": { "Table": { "kind": "food:Table", "access": { "read": ["anyone"], "write": ["anyone"] } } },
+  "records": { "Table": [{ "id": "t1", "label": "Table 1" }] },
+  "parts": [
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Tables",
+      "start": true,
+      "state": { "label": { "type": "string", "start": "" }, "copy": { "type": "string" } },
+      "children": ["tabs"]
+    },
+    {
+      "id": "tabs",
+      "kind": "app:Tabs",
+      "tabs": [{ "title": "All", "child": "tables" }, { "title": "New", "child": "new" }]
+    },
+    {
+      "id": "tables",
+      "kind": "app:List",
+      "source": "Table",
+      "show": ["label"],
+      "on_select": {
+        "go": "edit",
+        "with": { "table": { "expr": "item.id" }, "label": { "expr": "item.label" } }
+      }
+    },
+    { "id": "new", "kind": "app:Column", "children": ["new-label", "new-copy", "new-save"] },
+    {
+      "id": "new-label",
+      "kind": "app:TextField",
+      "label": "Label",
+      "bind": "/label",
+      "check": [{ "must": { "expr": "size(state.label) > 0" }, "says": "Write a label." }]
+    },
+    {
+      "id": "new-copy",
+      "kind": "app:Choice",
+      "label": "Copy from",
+      "bind": "/copy",
+      "source": "Table",
+      "show": "label"
+    },
+    {
+      "id": "new-save",
+      "kind": "app:Button",
+      "label": "Add",
+      "enabled": { "expr": "size(state.label) > 0" },
+      "on": {
+        "do": [
+          { "save": "Table", "values": { "label": { "expr": "state.label" } } },
+          { "set": "/label", "to": { "expr": "''" } }
+        ]
+      }
+    },
+    {
+      "id": "edit",
+      "kind": "app:Screen",
+      "title": "Table",
+      "state": {
+        "table": { "type": "string" },
+        "label": { "type": "string" },
+        "outdoor": { "type": "boolean", "start": false },
+        "size": { "type": "string", "start": "two" },
+        "opens": { "type": "string" }
+      },
+      "children": ["edit-card", "edit-actions"]
+    },
+    {
+      "id": "edit-card",
+      "kind": "app:Card",
+      "children": ["edit-photo", "edit-label", "edit-size", "edit-outdoor", "edit-opens", "edit-note"]
+    },
+    {
+      "id": "edit-photo",
+      "kind": "app:Image",
+      "src": { "expr": "'https://example.org/table.png'" },
+      "alt": "A table outside",
+      "visible": { "expr": "state.outdoor" }
+    },
+    { "id": "edit-label", "kind": "app:TextField", "label": "Label", "bind": "/label" },
+    {
+      "id": "edit-size",
+      "kind": "app:Choice",
+      "label": "Seats",
+      "bind": "/size",
+      "options": [{ "value": "two", "label": "Two seats" }, { "value": "four", "label": "Four seats" }]
+    },
+    { "id": "edit-outdoor", "kind": "app:CheckBox", "label": "Outdoor", "bind": "/outdoor" },
+    { "id": "edit-opens", "kind": "app:DateField", "label": "Opens", "bind": "/opens", "time": true },
+    { "id": "edit-note", "kind": "app:Text", "value": { "expr": "'Editing ' + state.label" } },
+    { "id": "edit-actions", "kind": "app:Row", "children": ["edit-save", "edit-remove", "edit-back"] },
+    {
+      "id": "edit-save",
+      "kind": "app:Button",
+      "label": "Save",
+      "on": {
+        "do": [
+          {
+            "save": "Table",
+            "record": { "expr": "state.table" },
+            "values": { "label": { "expr": "state.label" } }
+          },
+          { "back": true }
+        ]
+      }
+    },
+    {
+      "id": "edit-remove",
+      "kind": "app:Button",
+      "label": "Remove",
+      "on": { "do": [{ "remove": "Table", "record": { "expr": "state.table" } }, { "back": true }] }
+    },
+    { "id": "edit-back", "kind": "app:Button", "label": "Back", "on": { "back": true } }
+  ]
+}

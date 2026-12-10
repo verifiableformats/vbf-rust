@@ -46,7 +46,7 @@ fn screen_prints_the_a2ui_messages() {
     assert_eq!(messages.as_array().map(Vec::len), Some(3));
     assert_eq!(messages[0]["createSurface"]["surfaceId"], "menu");
     assert_eq!(
-        messages[2]["updateDataModel"]["value"]["cart"]["table"],
+        messages[2]["updateDataModel"]["value"]["parts"]["cart"]["table"],
         "Table 2"
     );
 }

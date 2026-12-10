@@ -1,0 +1,106 @@
+{
+  "$schema": "vbf/0",
+  "name": "Team tasks",
+  "uses": ["app@0.1.0", "workspace@0.1.0"],
+  "needs": ["data"],
+  "data": {
+    "Task": {
+      "fields": {
+        "title": { "type": "string", "required": true },
+        "status": { "type": "string", "values": ["todo", "doing", "done"], "required": true },
+        "due": { "type": "string", "format": "date" },
+        "owner": { "type": "string" },
+        "hours": { "type": "number" }
+      },
+      "access": { "read": ["anyone"], "write": ["anyone"] }
+    }
+  },
+  "records": {
+    "Task": [
+      { "id": "t1", "title": "Write the brief", "status": "doing", "due": "2026-12-12", "owner": "Ana" }
+    ]
+  },
+  "parts": [
+    { "id": "home", "kind": "app:Screen", "title": "Tasks", "start": true, "children": ["counts", "views"] },
+    { "id": "counts", "kind": "app:Row", "children": ["open", "late"] },
+    {
+      "id": "open",
+      "kind": "workspace:Metric",
+      "label": "Open",
+      "value": { "expr": "size(records.Task.filter(t, t.status != 'done'))" }
+    },
+    {
+      "id": "late",
+      "kind": "workspace:Metric",
+      "label": "Done",
+      "value": { "expr": "size(records.Task.filter(t, t.status == 'done'))" }
+    },
+    {
+      "id": "views",
+      "kind": "app:Tabs",
+      "tabs": [
+        { "title": "Board", "child": "board" },
+        { "title": "Calendar", "child": "calendar" },
+        { "title": "All", "child": "table" }
+      ]
+    },
+    {
+      "id": "board",
+      "kind": "workspace:Board",
+      "source": "Task",
+      "group": "status",
+      "title": "title",
+      "show": ["owner", "due"],
+      "lanes": [
+        { "value": "todo", "label": "To do" },
+        { "value": "doing", "label": "Doing" },
+        { "value": "done", "label": "Done" }
+      ],
+      "move": true,
+      "on_select": { "go": "task", "with": { "task": { "expr": "item.id" } } }
+    },
+    {
+      "id": "calendar",
+      "kind": "workspace:Calendar",
+      "source": "Task",
+      "date": "due",
+      "title": "title",
+      "view": "month",
+      "on_select": { "go": "task", "with": { "task": { "expr": "item.id" } } }
+    },
+    {
+      "id": "table",
+      "kind": "workspace:Table",
+      "source": "Task",
+      "search": true,
+      "columns": [
+        { "field": "title", "label": "Task" },
+        { "field": "owner", "label": "Who" },
+        { "field": "due", "label": "Due" },
+        { "field": "hours", "label": "Hours" }
+      ],
+      "sort": { "field": "due", "order": "asc" },
+      "filter": { "expr": "item.status != 'done'" },
+      "on_select": { "go": "task", "with": { "task": { "expr": "item.id" } } }
+    },
+    {
+      "id": "task",
+      "kind": "app:Screen",
+      "title": "Task",
+      "state": { "task": { "type": "string" } },
+      "children": ["task-done", "task-back"]
+    },
+    {
+      "id": "task-done",
+      "kind": "app:Button",
+      "label": "Mark done",
+      "on": {
+        "do": [
+          { "save": "Task", "record": { "expr": "state.task" }, "values": { "status": { "expr": "'done'" } } },
+          { "back": true }
+        ]
+      }
+    },
+    { "id": "task-back", "kind": "app:Button", "label": "Back", "on": { "back": true } }
+  ]
+}

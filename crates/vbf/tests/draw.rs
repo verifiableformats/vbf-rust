@@ -75,10 +75,10 @@ fn a_menu_has_one_list_per_section_in_the_order_of_the_records() {
     assert_eq!(
         component(&messages, "p_dishesSection1Items"),
         &json!({ "id": "p_dishesSection1Items", "component": "List",
-                 "children": { "path": "/dishes/sections/1/items", "componentId": "p_dishesItem" } })
+                 "children": { "path": "/parts/dishes/sections/1/items", "componentId": "p_dishesItem" } })
     );
 
-    let sections = &data(&messages)["dishes"]["sections"];
+    let sections = &data(&messages)["parts"]["dishes"]["sections"];
     let titles: Vec<&str> = sections
         .as_array()
         .unwrap()
@@ -114,11 +114,11 @@ fn a_menu_item_opens_with_a_button() {
     );
     assert_eq!(component(&messages, "p_dishesItemAddLabel")["text"], "Add");
     assert_eq!(
-        data(&messages)["dishes"]["sections"][0]["items"][0]["price"],
+        data(&messages)["parts"]["dishes"]["sections"][0]["items"][0]["price"],
         "$28.90"
     );
     assert_eq!(
-        data(&messages)["dishes"]["sections"][0]["items"][0]["tags"],
+        data(&messages)["parts"]["dishes"]["sections"][0]["items"][0]["tags"],
         "Contains gluten, lactose"
     );
 }
@@ -130,7 +130,7 @@ fn items_that_are_not_available_are_left_out() {
     let file = file.edit(&patch).expect("edits");
     let messages = a2ui::screen(&file, "menu", &english()).expect("draws");
     assert_eq!(
-        data(&messages)["dishes"]["sections"][0]["items"][0]["id"],
+        data(&messages)["parts"]["dishes"]["sections"][0]["items"][0]["id"],
         "veggie-burger"
     );
 }
@@ -140,7 +140,7 @@ fn the_cart_shows_the_order_of_its_table() {
     let file = common::example("food-menu.vbf.json");
     let messages = a2ui::screen(&file, "menu", &portuguese().table("t1")).expect("draws");
     assert_eq!(
-        data(&messages)["cart"],
+        data(&messages)["parts"]["cart"],
         json!({ "table": "Table 1",
                 "lines": [{ "label": "2× Burger (Rare, Bacon) — R$ 69,80" }, { "label": "1× Fries — R$ 19,90" }],
                 "total": "Total: R$ 89,70" })
@@ -153,7 +153,7 @@ fn the_cart_shows_the_order_of_its_table() {
     assert_eq!(component(&messages, "p_cartPayLabel")["text"], "Pagar");
     assert_eq!(
         component(&messages, "p_cartLines")["children"],
-        json!({ "path": "/cart/lines", "componentId": "p_cartLine" })
+        json!({ "path": "/parts/cart/lines", "componentId": "p_cartLine" })
     );
 }
 
@@ -162,7 +162,7 @@ fn a_cart_without_a_table_is_empty() {
     let file = common::example("food-menu.vbf.json");
     let messages = a2ui::screen(&file, "menu", &english()).expect("draws");
     assert_eq!(
-        data(&messages)["cart"],
+        data(&messages)["parts"]["cart"],
         json!({ "table": "", "lines": [], "total": "Total: $0.00" })
     );
     assert_eq!(
@@ -176,7 +176,7 @@ fn the_kitchen_shows_open_orders_and_their_next_status() {
     let file = common::example("food-menu.vbf.json");
     let messages = a2ui::screen(&file, "kitchen", &portuguese()).expect("draws");
     assert_eq!(
-        data(&messages)["queue"]["orders"],
+        data(&messages)["parts"]["queue"]["orders"],
         json!([{ "id": "o1", "title": "Table 1", "lines": "2× Burger (Rare, Bacon), 1× Fries",
                  "next": "Começar", "next_status": "preparing" }])
     );
@@ -196,7 +196,7 @@ fn the_kitchen_leaves_out_orders_that_are_done() {
     let mut records = file.as_value()["records"].as_object().unwrap().clone();
     records["Order"][0]["status"] = json!("served");
     let messages = a2ui::screen(&file, "kitchen", &english().records(records)).expect("draws");
-    assert_eq!(data(&messages)["queue"]["orders"], json!([]));
+    assert_eq!(data(&messages)["parts"]["queue"]["orders"], json!([]));
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn a_list_shows_the_fields_of_each_record() {
     let messages = a2ui::screen(&file, "home", &english()).expect("draws");
     assert_eq!(
         component(&messages, "p_tables"),
-        &json!({ "id": "p_tables", "component": "List", "children": { "path": "/tables/rows", "componentId": "p_tablesRow" } })
+        &json!({ "id": "p_tables", "component": "List", "children": { "path": "/parts/tables/rows", "componentId": "p_tablesRow" } })
     );
     assert_eq!(
         component(&messages, "p_tablesRow"),
@@ -220,7 +220,7 @@ fn a_list_shows_the_fields_of_each_record() {
         json!({ "@path": "label" })
     );
     assert_eq!(
-        data(&messages)["tables"]["rows"],
+        data(&messages)["parts"]["tables"]["rows"],
         json!([{ "id": "t1", "label": "Table 1" }, { "id": "t2", "label": "Table 2" }])
     );
 }

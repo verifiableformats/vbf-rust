@@ -1,0 +1,34 @@
+{
+  "$schema": "vbf/0",
+  "name": "Reading list",
+  "uses": ["app@0.1.0"],
+  "needs": ["data"],
+  "data": {
+    "Book": {
+      "fields": {
+        "title": { "type": "string", "required": true },
+        "author": { "type": "string" },
+        "pages": { "type": "integer" },
+        "status": { "type": "string", "values": ["to-read", "reading", "read"], "required": true },
+        "finished": { "type": "string", "format": "date" },
+        "link": { "type": "string", "format": "uri" }
+      },
+      "access": { "read": ["anyone"], "write": ["anyone"] }
+    }
+  },
+  "records": {
+    "Book": [
+      {
+        "id": "b1",
+        "title": "Dom Casmurro",
+        "author": "Machado de Assis",
+        "status": "read",
+        "finished": "2026-11-30"
+      }
+    ]
+  },
+  "parts": [
+    { "id": "home", "kind": "app:Screen", "title": "Books", "start": true, "children": ["books"] },
+    { "id": "books", "kind": "app:List", "source": "Book", "show": ["title", "author"] }
+  ]
+}

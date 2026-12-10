@@ -93,7 +93,7 @@ pub(super) fn menu(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>) {
         surface.add(json!({
             "id": list_id,
             "component": "List",
-            "children": { "path": format!("/{id}/sections/{index}/items"), "componentId": template },
+            "children": { "path": format!("/parts/{id}/sections/{index}/items"), "componentId": template },
         }));
         let rows: Vec<Value> = items
             .iter()
@@ -149,7 +149,7 @@ pub(super) fn menu(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>) {
         event(id, json!({ "item": path("id") })),
         false,
     );
-    surface.data(id, json!({ "sections": section_data }));
+    surface.part_data(id, "sections", Value::Array(section_data));
 }
 
 /// The surface of one item: its options as choice pickers, and buttons to go back or add it to the order.
@@ -325,25 +325,28 @@ pub(super) fn cart(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>) {
     let line = format!("{cid}Line");
     surface.add(json!({ "id": cid, "component": "Card", "child": column }));
     surface.add(json!({ "id": column, "component": "Column", "children": ids }));
-    let mut table_text = text(&ids[0], path(&format!("/{id}/table")));
+    let mut table_text = text(&ids[0], path(&format!("/parts/{id}/table")));
     table_text["variant"] = json!("caption");
     surface.add(table_text);
     surface.add(json!({
         "id": ids[1],
         "component": "List",
-        "children": { "path": format!("/{id}/lines"), "componentId": line },
+        "children": { "path": format!("/parts/{id}/lines"), "componentId": line },
     }));
     surface.add(text(&line, path("label")));
-    surface.add(text(&ids[2], path(&format!("/{id}/total"))));
+    surface.add(text(&ids[2], path(&format!("/parts/{id}/total"))));
     let context = table.map_or_else(|| json!({}), |table| json!({ "table": table }));
     button(surface, &ids[3], words.pay, event(id, context), true);
-    surface.data(
+    surface.part_data(
         id,
-        json!({
-            "table": table.map_or("", |table| table_label(draw, table)),
-            "lines": lines,
-            "total": format!("{}: {}", words.total, locale.money(total)),
-        }),
+        "table",
+        json!(table.map_or("", |table| table_label(draw, table))),
+    );
+    surface.part_data(id, "lines", json!(lines));
+    surface.part_data(
+        id,
+        "total",
+        json!(format!("{}: {}", words.total, locale.money(total))),
     );
 }
 
@@ -385,7 +388,7 @@ pub(super) fn kitchen(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>) {
     surface.add(json!({
         "id": cid,
         "component": "List",
-        "children": { "path": format!("/{id}/orders"), "componentId": order },
+        "children": { "path": format!("/parts/{id}/orders"), "componentId": order },
     }));
     surface.add(json!({ "id": order, "component": "Card", "child": row }));
     surface.add(json!({
@@ -408,5 +411,5 @@ pub(super) fn kitchen(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>) {
         ),
         true,
     );
-    surface.data(id, json!({ "orders": orders }));
+    surface.part_data(id, "orders", Value::Array(orders));
 }
