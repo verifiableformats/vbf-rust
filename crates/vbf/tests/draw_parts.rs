@@ -212,13 +212,13 @@ fn a_board_has_a_lane_per_value_and_moves_cards_with_buttons() {
     assert_eq!(
         lanes[0]["cards"][0],
         json!({ "id": "t1", "title": "Plan", "fields": "Ana", "back": [],
-                "forward": [{ "record": "t1", "value": "doing", "label": "Doing →" }] })
+                "forward": [{ "record": "t1", "value": "doing", "label": "Doing\u{a0}→" }] })
     );
     assert_eq!(lanes[1]["cards"][0]["fields"], "Dec 12, 2026");
     assert_eq!(
         lanes[2]["cards"][0],
         json!({ "id": "t3", "title": "Ship", "fields": "", "forward": [],
-                "back": [{ "record": "t3", "value": "doing", "label": "← Doing" }] })
+                "back": [{ "record": "t3", "value": "doing", "label": "←\u{a0}Doing" }] })
     );
 }
 
@@ -305,4 +305,35 @@ fn a_calendar_shows_the_month_of_today_in_weeks() {
         data(&messages)["parts"]["calendar"]["title"],
         "### January 2027"
     );
+}
+
+#[test]
+fn a_linked_field_shows_its_record_and_a_labelled_value_its_words() {
+    let file = common::example("content-content-panel.vbf.json");
+    let messages = a2ui::screen(&file, "panel", &english()).expect("draws");
+    let parts = &data(&messages)["parts"];
+    let writing = &parts["pipeline"]["lanes"][1]["cards"][0];
+    assert_eq!(writing["fields"], "Instagram · Ana");
+    let rows = parts["all"]["rows"].as_array().expect("rows");
+    let row = rows
+        .iter()
+        .find(|row| row["id"] == "p1")
+        .expect("the row of p1");
+    assert_eq!(row["c1"], "Instagram");
+    assert_eq!(row["c2"], "Writing");
+}
+
+#[test]
+fn a_list_shows_linked_records_by_name_and_values_by_label() {
+    let file = common::example("core-links.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    let rows = data(&messages)["parts"]["books"]["rows"]
+        .as_array()
+        .expect("rows");
+    assert_eq!(
+        rows[0],
+        json!({ "id": "b1", "title": "Dom Casmurro", "shelf": "Desk", "status": "Read" })
+    );
+    assert_eq!(rows[1]["shelf"], "");
+    assert_eq!(rows[1]["status"], "To read");
 }

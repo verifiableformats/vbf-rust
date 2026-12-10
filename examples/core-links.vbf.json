@@ -1,0 +1,90 @@
+{
+  "$schema": "vbf/0",
+  "name": "Reading list",
+  "uses": ["app@0.1.0"],
+  "needs": ["data"],
+  "data": {
+    "Shelf": {
+      "fields": {
+        "name": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "access": {
+        "read": ["anyone"],
+        "write": ["anyone"]
+      }
+    },
+    "Book": {
+      "fields": {
+        "title": {
+          "type": "string",
+          "required": true
+        },
+        "shelf": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "values": ["to-read", "reading", "read"],
+          "required": true
+        }
+      },
+      "links": {
+        "shelf": "Shelf"
+      },
+      "labels": {
+        "status": {
+          "to-read": "To read",
+          "reading": "Reading",
+          "read": "Read"
+        }
+      },
+      "access": {
+        "read": ["anyone"],
+        "write": ["anyone"]
+      }
+    }
+  },
+  "records": {
+    "Shelf": [
+      {
+        "id": "desk",
+        "name": "Desk"
+      },
+      {
+        "id": "bedroom",
+        "name": "Bedroom"
+      }
+    ],
+    "Book": [
+      {
+        "id": "b1",
+        "title": "Dom Casmurro",
+        "shelf": "desk",
+        "status": "read"
+      },
+      {
+        "id": "b2",
+        "title": "Grande Sertão: Veredas",
+        "status": "to-read"
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Books",
+      "start": true,
+      "children": ["books"]
+    },
+    {
+      "id": "books",
+      "kind": "app:List",
+      "source": "Book",
+      "show": ["title", "shelf", "status"]
+    }
+  ]
+}

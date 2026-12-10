@@ -5,7 +5,20 @@
   "needs": ["data"],
   "roles": { "team": { "login": true, "says": "The people who make the content." } },
   "data": {
-    "Post": { "kind": "content:Post", "access": { "read": ["team"], "write": ["team"] } },
+    "Post": {
+      "kind": "content:Post",
+      "links": { "channel": "Channel" },
+      "labels": {
+        "status": {
+          "idea": "Idea",
+          "writing": "Writing",
+          "review": "Review",
+          "scheduled": "Scheduled",
+          "published": "Published"
+        }
+      },
+      "access": { "read": ["team"], "write": ["team"] }
+    },
     "Channel": { "kind": "content:Channel", "access": { "read": ["team"], "write": ["team"] } }
   },
   "records": {

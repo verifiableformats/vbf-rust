@@ -215,6 +215,7 @@ pub(crate) struct Words {
     pub sign_in: &'static str,
     pub may_not_write: &'static str,
     pub no_record: &'static str,
+    pub no_link: &'static str,
     pub months: [&'static str; 12],
     pub weekdays: [&'static str; 7],
     allergens: [(&'static str, &'static str); 14],
@@ -263,6 +264,7 @@ static ENGLISH: Words = Words {
     sign_in: "Sign in to open this screen.",
     may_not_write: "You may not change these records.",
     no_record: "That record is gone.",
+    no_link: "The record it links to is not there.",
     months: [
         "January",
         "February",
@@ -318,6 +320,7 @@ static PORTUGUESE: Words = Words {
     sign_in: "Entre para abrir esta tela.",
     may_not_write: "Você não pode mudar estes registros.",
     no_record: "Esse registro não existe mais.",
+    no_link: "O registro a que ele se liga não existe.",
     months: [
         "janeiro",
         "fevereiro",
