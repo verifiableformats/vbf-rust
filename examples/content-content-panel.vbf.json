@@ -1,0 +1,415 @@
+{
+  "$schema": "vbf/0",
+  "name": "Content panel",
+  "uses": ["app@0.1.0", "workspace@0.1.0", "content@0.1.0"],
+  "needs": ["data"],
+  "roles": { "team": { "login": true, "says": "The people who make the content." } },
+  "data": {
+    "Post": { "kind": "content:Post", "access": { "read": ["team"], "write": ["team"] } },
+    "Channel": { "kind": "content:Channel", "access": { "read": ["team"], "write": ["team"] } }
+  },
+  "records": {
+    "Channel": [
+      { "id": "insta", "name": "Instagram", "network": "instagram" },
+      { "id": "yt", "name": "YouTube", "network": "youtube" },
+      { "id": "news", "name": "Newsletter", "network": "newsletter" }
+    ],
+    "Post": [
+      {
+        "id": "p1",
+        "title": "Behind the scenes of the launch",
+        "channel": "insta",
+        "status": "writing",
+        "owner": "Ana",
+        "due": "2026-12-14"
+      },
+      {
+        "id": "p2",
+        "title": "December newsletter",
+        "channel": "news",
+        "status": "scheduled",
+        "owner": "Caio",
+        "publish_at": "2026-12-15T09:00:00-03:00"
+      },
+      {
+        "id": "p3",
+        "title": "How we plan a week of posts",
+        "channel": "yt",
+        "status": "published",
+        "owner": "Bia",
+        "publish_at": "2026-12-08T18:00:00-03:00",
+        "link": "https://example.org/watch/plan"
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Content",
+      "start": true,
+      "children": ["welcome", "sign-in"]
+    },
+    { "id": "welcome", "kind": "app:Text", "text": "The content panel of the team." },
+    { "id": "sign-in", "kind": "app:Button", "label": "Open the panel", "on": { "go": "panel" } },
+    {
+      "id": "panel",
+      "kind": "app:Screen",
+      "title": "Panel",
+      "role": "team",
+      "children": ["counts", "views", "add"]
+    },
+    { "id": "counts", "kind": "app:Row", "children": ["count-making", "count-scheduled", "count-published"] },
+    {
+      "id": "count-making",
+      "kind": "workspace:Metric",
+      "label": "Being made",
+      "value": { "expr": "size(records.Post.filter(p, p.status in ['idea', 'writing', 'review']))" }
+    },
+    {
+      "id": "count-scheduled",
+      "kind": "workspace:Metric",
+      "label": "Scheduled",
+      "value": { "expr": "size(records.Post.filter(p, p.status == 'scheduled'))" }
+    },
+    {
+      "id": "count-published",
+      "kind": "workspace:Metric",
+      "label": "Published",
+      "value": { "expr": "size(records.Post.filter(p, p.status == 'published'))" }
+    },
+    {
+      "id": "views",
+      "kind": "app:Tabs",
+      "tabs": [
+        { "title": "Pipeline", "child": "pipeline" },
+        { "title": "Calendar", "child": "calendar" },
+        { "title": "All posts", "child": "all" }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "kind": "workspace:Board",
+      "source": "Post",
+      "group": "status",
+      "title": "title",
+      "show": ["channel", "owner"],
+      "lanes": [
+        { "value": "idea", "label": "Ideas" },
+        { "value": "writing", "label": "Writing" },
+        { "value": "review", "label": "Review" },
+        { "value": "scheduled", "label": "Scheduled" },
+        { "value": "published", "label": "Published" }
+      ],
+      "move": true,
+      "on_select": {
+        "go": "post",
+        "with": {
+          "post": { "expr": "item.id" },
+          "title": { "expr": "has(item.title) ? item.title : ''" },
+          "channel": { "expr": "has(item.channel) ? item.channel : ''" },
+          "status": { "expr": "has(item.status) ? item.status : ''" },
+          "owner": { "expr": "has(item.owner) ? item.owner : ''" },
+          "due": { "expr": "has(item.due) ? item.due : ''" },
+          "publish_at": { "expr": "has(item.publish_at) ? item.publish_at : ''" },
+          "link": { "expr": "has(item.link) ? item.link : ''" },
+          "notes": { "expr": "has(item.notes) ? item.notes : ''" }
+        }
+      }
+    },
+    {
+      "id": "calendar",
+      "kind": "workspace:Calendar",
+      "source": "Post",
+      "date": "publish_at",
+      "title": "title",
+      "view": "month",
+      "on_select": {
+        "go": "post",
+        "with": {
+          "post": { "expr": "item.id" },
+          "title": { "expr": "has(item.title) ? item.title : ''" },
+          "channel": { "expr": "has(item.channel) ? item.channel : ''" },
+          "status": { "expr": "has(item.status) ? item.status : ''" },
+          "owner": { "expr": "has(item.owner) ? item.owner : ''" },
+          "due": { "expr": "has(item.due) ? item.due : ''" },
+          "publish_at": { "expr": "has(item.publish_at) ? item.publish_at : ''" },
+          "link": { "expr": "has(item.link) ? item.link : ''" },
+          "notes": { "expr": "has(item.notes) ? item.notes : ''" }
+        }
+      }
+    },
+    {
+      "id": "all",
+      "kind": "workspace:Table",
+      "source": "Post",
+      "search": true,
+      "columns": [
+        { "field": "title", "label": "Post" },
+        { "field": "channel", "label": "Channel" },
+        { "field": "status", "label": "Status" },
+        { "field": "owner", "label": "Who" },
+        { "field": "publish_at", "label": "Goes out" }
+      ],
+      "sort": { "field": "publish_at", "order": "desc" },
+      "on_select": {
+        "go": "post",
+        "with": {
+          "post": { "expr": "item.id" },
+          "title": { "expr": "has(item.title) ? item.title : ''" },
+          "channel": { "expr": "has(item.channel) ? item.channel : ''" },
+          "status": { "expr": "has(item.status) ? item.status : ''" },
+          "owner": { "expr": "has(item.owner) ? item.owner : ''" },
+          "due": { "expr": "has(item.due) ? item.due : ''" },
+          "publish_at": { "expr": "has(item.publish_at) ? item.publish_at : ''" },
+          "link": { "expr": "has(item.link) ? item.link : ''" },
+          "notes": { "expr": "has(item.notes) ? item.notes : ''" }
+        }
+      }
+    },
+    { "id": "add", "kind": "app:Button", "label": "New post", "on": { "go": "new" } },
+    {
+      "id": "new",
+      "kind": "app:Screen",
+      "title": "New post",
+      "role": "team",
+      "state": {
+        "title": { "type": "string", "start": "" },
+        "channel": { "type": "string" },
+        "status": { "type": "string", "start": "idea" },
+        "owner": { "type": "string" },
+        "due": { "type": "string" },
+        "publish_at": { "type": "string" },
+        "link": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "children": ["new-form", "new-actions"]
+    },
+    {
+      "id": "new-form",
+      "kind": "app:Column",
+      "children": [
+        "new-title",
+        "new-channel",
+        "new-status",
+        "new-owner",
+        "new-due",
+        "new-publish",
+        "new-link",
+        "new-notes"
+      ]
+    },
+    {
+      "id": "new-title",
+      "kind": "app:TextField",
+      "label": "Title",
+      "bind": "/title",
+      "check": [{ "must": { "expr": "size(state.title) > 0" }, "says": "Give the post a title." }]
+    },
+    {
+      "id": "new-channel",
+      "kind": "app:Choice",
+      "label": "Channel",
+      "bind": "/channel",
+      "source": "Channel",
+      "show": "name",
+      "check": [{ "must": { "expr": "state.channel != ''" }, "says": "Choose where it goes out." }]
+    },
+    {
+      "id": "new-status",
+      "kind": "app:Choice",
+      "label": "Status",
+      "bind": "/status",
+      "options": [
+        { "value": "idea", "label": "Ideas" },
+        { "value": "writing", "label": "Writing" },
+        { "value": "review", "label": "Review" },
+        { "value": "scheduled", "label": "Scheduled" },
+        { "value": "published", "label": "Published" }
+      ]
+    },
+    { "id": "new-owner", "kind": "app:TextField", "label": "Who", "bind": "/owner" },
+    { "id": "new-due", "kind": "app:DateField", "label": "Draft due", "bind": "/due" },
+    {
+      "id": "new-publish",
+      "kind": "app:DateField",
+      "label": "Goes out",
+      "bind": "/publish_at",
+      "time": true,
+      "check": [
+        {
+          "must": { "expr": "!(state.status in ['scheduled', 'published']) || state.publish_at != ''" },
+          "says": "A scheduled post needs the day it goes out."
+        }
+      ]
+    },
+    {
+      "id": "new-link",
+      "kind": "app:TextField",
+      "label": "Link",
+      "bind": "/link",
+      "check": [
+        {
+          "must": { "expr": "state.status != 'published' || state.link != ''" },
+          "says": "A published post needs its link."
+        }
+      ]
+    },
+    { "id": "new-notes", "kind": "app:TextField", "label": "Notes", "bind": "/notes", "input": "long" },
+    { "id": "new-actions", "kind": "app:Row", "children": ["new-save", "new-cancel"] },
+    {
+      "id": "new-save",
+      "kind": "app:Button",
+      "label": "Save",
+      "enabled": { "expr": "size(state.title) > 0 && state.channel != ''" },
+      "on": {
+        "do": [
+          {
+            "save": "Post",
+            "values": {
+              "title": { "expr": "state.title" },
+              "channel": { "expr": "state.channel" },
+              "status": { "expr": "state.status" },
+              "owner": { "expr": "state.owner" },
+              "due": { "expr": "state.due" },
+              "publish_at": { "expr": "state.publish_at" },
+              "link": { "expr": "state.link" },
+              "notes": { "expr": "state.notes" }
+            }
+          },
+          { "back": true }
+        ]
+      }
+    },
+    { "id": "new-cancel", "kind": "app:Button", "label": "Cancel", "on": { "back": true } },
+    {
+      "id": "post",
+      "kind": "app:Screen",
+      "title": "Post",
+      "role": "team",
+      "state": {
+        "post": { "type": "string" },
+        "title": { "type": "string", "start": "" },
+        "channel": { "type": "string" },
+        "status": { "type": "string", "start": "idea" },
+        "owner": { "type": "string" },
+        "due": { "type": "string" },
+        "publish_at": { "type": "string" },
+        "link": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "children": ["post-form", "post-open", "post-actions"]
+    },
+    {
+      "id": "post-form",
+      "kind": "app:Column",
+      "children": [
+        "post-title",
+        "post-channel",
+        "post-status",
+        "post-owner",
+        "post-due",
+        "post-publish",
+        "post-link",
+        "post-notes"
+      ]
+    },
+    {
+      "id": "post-title",
+      "kind": "app:TextField",
+      "label": "Title",
+      "bind": "/title",
+      "check": [{ "must": { "expr": "size(state.title) > 0" }, "says": "Give the post a title." }]
+    },
+    {
+      "id": "post-channel",
+      "kind": "app:Choice",
+      "label": "Channel",
+      "bind": "/channel",
+      "source": "Channel",
+      "show": "name",
+      "check": [{ "must": { "expr": "state.channel != ''" }, "says": "Choose where it goes out." }]
+    },
+    {
+      "id": "post-status",
+      "kind": "app:Choice",
+      "label": "Status",
+      "bind": "/status",
+      "options": [
+        { "value": "idea", "label": "Ideas" },
+        { "value": "writing", "label": "Writing" },
+        { "value": "review", "label": "Review" },
+        { "value": "scheduled", "label": "Scheduled" },
+        { "value": "published", "label": "Published" }
+      ]
+    },
+    { "id": "post-owner", "kind": "app:TextField", "label": "Who", "bind": "/owner" },
+    { "id": "post-due", "kind": "app:DateField", "label": "Draft due", "bind": "/due" },
+    {
+      "id": "post-publish",
+      "kind": "app:DateField",
+      "label": "Goes out",
+      "bind": "/publish_at",
+      "time": true,
+      "check": [
+        {
+          "must": { "expr": "!(state.status in ['scheduled', 'published']) || state.publish_at != ''" },
+          "says": "A scheduled post needs the day it goes out."
+        }
+      ]
+    },
+    {
+      "id": "post-link",
+      "kind": "app:TextField",
+      "label": "Link",
+      "bind": "/link",
+      "check": [
+        {
+          "must": { "expr": "state.status != 'published' || state.link != ''" },
+          "says": "A published post needs its link."
+        }
+      ]
+    },
+    { "id": "post-notes", "kind": "app:TextField", "label": "Notes", "bind": "/notes", "input": "long" },
+    {
+      "id": "post-open",
+      "kind": "app:Button",
+      "label": "Open the post",
+      "visible": { "expr": "state.link != ''" },
+      "on": { "open": { "expr": "state.link" } }
+    },
+    { "id": "post-actions", "kind": "app:Row", "children": ["post-save", "post-remove", "post-back"] },
+    {
+      "id": "post-save",
+      "kind": "app:Button",
+      "label": "Save",
+      "enabled": { "expr": "size(state.title) > 0" },
+      "on": {
+        "do": [
+          {
+            "save": "Post",
+            "record": { "expr": "state.post" },
+            "values": {
+              "title": { "expr": "state.title" },
+              "channel": { "expr": "state.channel" },
+              "status": { "expr": "state.status" },
+              "owner": { "expr": "state.owner" },
+              "due": { "expr": "state.due" },
+              "publish_at": { "expr": "state.publish_at" },
+              "link": { "expr": "state.link" },
+              "notes": { "expr": "state.notes" }
+            }
+          },
+          { "back": true }
+        ]
+      }
+    },
+    {
+      "id": "post-remove",
+      "kind": "app:Button",
+      "label": "Remove",
+      "on": { "do": [{ "remove": "Post", "record": { "expr": "state.post" } }, { "back": true }] }
+    },
+    { "id": "post-back", "kind": "app:Button", "label": "Back", "on": { "back": true } }
+  ]
+}

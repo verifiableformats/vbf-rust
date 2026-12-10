@@ -16,6 +16,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -24,3 +25,5 @@ jobs:
       - name: Fetch the A2UI schemas
         run: scripts/fetch-a2ui.sh
       - run: cargo test
+      - name: Build the runtime for web pages
+        run: cargo build -p vbf-wasm --target wasm32-unknown-unknown --release

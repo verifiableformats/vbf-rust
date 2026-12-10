@@ -9,8 +9,10 @@
 
 pub mod a2ui;
 mod edit;
+mod expr;
 mod file;
 mod locale;
+pub mod run;
 mod words;
 
 pub use edit::EditError;
