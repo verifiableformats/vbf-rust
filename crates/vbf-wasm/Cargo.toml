@@ -1,0 +1,24 @@
+[package]
+name = "vbf-wasm"
+description = "Run files in the Verifiable Build Format in a web page, through WebAssembly."
+keywords = ["vbf", "a2ui", "wasm", "runtime"]
+categories = ["wasm", "gui"]
+readme = "../../README.md"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+vbf.workspace = true
+serde_json.workspace = true
+wasm-bindgen = "=0.2.130"
+
+[lints]
+workspace = true
