@@ -168,6 +168,7 @@ pub(super) fn table(
 /// The rows of a table: its records sorted, then kept when a cell holds what a person searched for.
 fn table_rows(draw: &Draw<'_>, part: Part<'_>, fields: &[&str]) -> Result<Vec<Value>, DrawError> {
     let id = part.id();
+    let source = part.text("source").unwrap_or_default();
     let mut records = shown(draw, part)?;
     if let Some(sort) = part.get("sort") {
         let field = sort
@@ -192,7 +193,7 @@ fn table_rows(draw: &Draw<'_>, part: Part<'_>, fields: &[&str]) -> Result<Vec<Va
     for record in &records {
         let cells: Vec<String> = fields
             .iter()
-            .map(|field| record_words(draw, record.get(*field)))
+            .map(|field| record_words(draw, source, record, field))
             .collect();
         if !query.is_empty()
             && !cells
@@ -219,6 +220,7 @@ pub(super) fn board(
     cid: &str,
 ) -> Result<(), DrawError> {
     let id = part.id();
+    let source = part.text("source").unwrap_or_default();
     let group = part.text("group").unwrap_or_default();
     let title = part.text("title").unwrap_or("id");
     let show = part.texts("show");
@@ -246,7 +248,7 @@ pub(super) fn board(
             let record_id = record.get("id").cloned().unwrap_or_default();
             let fields: Vec<String> = show
                 .iter()
-                .map(|field| record_words(draw, record.get(*field)))
+                .map(|field| record_words(draw, source, record, field))
                 .filter(|words| !words.is_empty())
                 .collect();
             let step = |to: Option<&&Value>, arrow_first: bool| -> Value {
@@ -271,7 +273,7 @@ pub(super) fn board(
             let forward = step(lanes.get(index + 1), false);
             cards.push(json!({
                 "id": record_id,
-                "title": record_words(draw, record.get(title)),
+                "title": record_words(draw, source, record, title),
                 "fields": fields.join(" · "),
                 "back": back,
                 "forward": forward,
@@ -375,6 +377,7 @@ fn month_shown(draw: &Draw<'_>, part: Part<'_>, records: &[Value]) -> (i32, u8) 
 /// record in order.
 pub(super) fn calendar(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>, cid: &str) {
     let id = part.id();
+    let source = part.text("source").unwrap_or_default();
     let date = part.text("date").unwrap_or_default();
     let title = part.text("title").unwrap_or("id");
     let records = shown(draw, part).unwrap_or_default();
@@ -384,7 +387,7 @@ pub(super) fn calendar(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>, c
             .and_then(Value::as_str)
             .and_then(|text| ymd(text.get(..10)?))
     };
-    let entry = |record: &Value| json!({ "id": record.get("id").cloned().unwrap_or_default(), "title": record_words(draw, record.get(title)) });
+    let entry = |record: &Value| json!({ "id": record.get("id").cloned().unwrap_or_default(), "title": record_words(draw, source, record, title) });
     let open = part.get("on_select").is_some();
     let item = format!("{cid}Item");
     let item_title = format!("{item}Title");
@@ -399,7 +402,7 @@ pub(super) fn calendar(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>, c
             .into_iter()
             .map(|record| {
                 let mut entry = entry(record);
-                let when = record_words(draw, record.get(date));
+                let when = record_words(draw, source, record, date);
                 entry["title"] = json!(format!(
                     "{when} · {}",
                     entry["title"].as_str().unwrap_or_default()

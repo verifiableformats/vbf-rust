@@ -597,6 +597,23 @@ impl Session {
         false
     }
 
+    /// Whether every linked field among the values points to a record the session has.
+    fn links_hold(&self, entity: &str, values: &Map<String, Value>) -> bool {
+        let links = &self.file.as_value()["data"][entity]["links"];
+        values.iter().all(|(name, value)| {
+            let Some(target) = links[name].as_str() else {
+                return true;
+            };
+            value.is_null()
+                || value.as_str() == Some("")
+                || self
+                    .records
+                    .get(target)
+                    .and_then(Value::as_array)
+                    .is_some_and(|records| records.iter().any(|kept| kept.get("id") == Some(value)))
+        })
+    }
+
     /// The sentences of the checks that do not hold on the open screen, for its fields that are shown.
     fn failed_checks(&self, part: &str) -> Result<Vec<String>, RunError> {
         let scope = self.scope()?;
@@ -645,6 +662,10 @@ impl Session {
             return false;
         }
         let empty = |value: &Value| value.is_null() || value.as_str() == Some("");
+        if !self.links_hold(entity, &values) {
+            outcome.says.push(self.locale.words().no_link.to_owned());
+            return false;
+        }
         if let Some(id) = record {
             let found = self
                 .records

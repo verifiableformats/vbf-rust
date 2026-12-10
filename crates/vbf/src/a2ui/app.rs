@@ -118,7 +118,7 @@ pub(super) fn list(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>, cid: 
             for &field in &fields {
                 row.insert(
                     field.into(),
-                    Value::String(record_words(draw, record.get(field))),
+                    Value::String(record_words(draw, source, record, field)),
                 );
             }
             Value::Object(row)
@@ -347,10 +347,11 @@ fn options(draw: &Draw<'_>, part: Part<'_>) -> Vec<Value> {
             .collect();
     }
     let show = part.text("show").unwrap_or("id");
-    draw.records(part.text("source").unwrap_or_default())
+    let source = part.text("source").unwrap_or_default();
+    draw.records(source)
         .iter()
         .map(|record| {
-            json!({ "label": record_words(draw, record.get(show)),
+            json!({ "label": record_words(draw, source, record, show),
                     "value": record.get("id").cloned().unwrap_or_default() })
         })
         .collect()
@@ -389,7 +390,36 @@ pub(super) fn words(draw: &Draw<'_>, value: &Value) -> String {
     }
 }
 
-/// A field of a record as words, or nothing when the record does not have it.
-pub(super) fn record_words(draw: &Draw<'_>, value: Option<&Value>) -> String {
-    value.map(|value| words(draw, value)).unwrap_or_default()
+/// A field of a record of an entity as words, or nothing when the record does not have it. A field the entity links
+/// to another entity shows the record it points to by its name; a field with labels shows the label of its value.
+pub(super) fn record_words(draw: &Draw<'_>, entity: &str, record: &Value, field: &str) -> String {
+    let Some(value) = record.get(field) else {
+        return String::new();
+    };
+    let declared = &draw.file.as_value()["data"][entity];
+    if let Some(target) = declared["links"][field].as_str() {
+        let name = draw
+            .records(target)
+            .iter()
+            .find(|linked| linked.get("id") == Some(value))
+            .and_then(|linked| {
+                ["name", "title", "label"]
+                    .iter()
+                    .find_map(|name| linked.get(*name).and_then(Value::as_str))
+            });
+        if let Some(name) = name {
+            return name.to_owned();
+        }
+    }
+    let labels = &declared["labels"][field];
+    let label = |value: &Value| {
+        value
+            .as_str()
+            .and_then(|code| labels[code].as_str())
+            .map_or_else(|| words(draw, value), str::to_owned)
+    };
+    match value {
+        Value::Array(values) => values.iter().map(label).collect::<Vec<_>>().join(", "),
+        other => label(other),
+    }
 }

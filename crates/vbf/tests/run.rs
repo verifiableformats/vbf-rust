@@ -116,6 +116,21 @@ fn a_form_saves_a_new_record_and_goes_back() {
 }
 
 #[test]
+fn a_link_is_written_only_to_a_record_there_is() {
+    let (mut session, panel) = on_the_panel();
+    let posts = session.records()["Post"].as_array().unwrap().len();
+    let outcome = session.event("add", &json!({}), &panel).expect("runs");
+    let mut form = model(&outcome.messages);
+    form["state"]["title"] = json!("Launch recap");
+    form["views"]["new-channel"]["value"] = json!(["tiktok"]);
+    let outcome = session.event("new-save", &json!({}), &form).expect("runs");
+    assert!(!outcome.saved);
+    assert_eq!(outcome.says, vec!["The record it links to is not there."]);
+    assert_eq!(session.records()["Post"].as_array().unwrap().len(), posts);
+    assert_eq!(session.screen(), Some("new"));
+}
+
+#[test]
 fn a_save_waits_until_the_checks_hold() {
     let (mut session, panel) = on_the_panel();
     let outcome = session.event("add", &json!({}), &panel).expect("runs");
