@@ -10,10 +10,11 @@ any A2UI renderer shows, on the web, in native apps and inside assistants.
 It does not check a file: the [verifier](https://github.com/verifiableformats/verifier) does, with the packs the file
 uses. Drawing expects a file the verifier has accepted.
 
-| Crate                       | What it is                                       |
-| --------------------------- | ------------------------------------------------ |
-| [`vbf`](crates/vbf)         | The library: read, edit, explain and draw.       |
-| [`vbf-cli`](crates/vbf-cli) | The `vbf` command.                               |
+| Crate                         | What it is                                      |
+| ----------------------------- | ----------------------------------------------- |
+| [`vbf`](crates/vbf)           | The library: read, edit, explain, draw and run. |
+| [`vbf-cli`](crates/vbf-cli)   | The `vbf` command.                              |
+| [`vbf-wasm`](crates/vbf-wasm) | The runtime for web pages, through WebAssembly. |
 
 ## The library
 
@@ -36,6 +37,35 @@ An edit applies whole or not at all, and never changes the file it is made on.
 
 Each screen is one A2UI surface on the basic catalog. Pressing something sends an A2UI event named after the part, so
 the runtime finds the action in the file; the events are listed in the documentation of the `a2ui` module.
+
+## Running a file
+
+A session runs a file for one person: it draws the screen that opens first, runs the actions of the parts people
+press, and keeps the records. The renderer sends each event with the data model of its surface, which holds what the
+person typed; the session answers with the messages to show.
+
+```rust
+use vbf::run::Session;
+
+let mut session = Session::new(file, Locale::new(Language::English, "USD"))
+    .user(serde_json::json!({ "id": "ana", "role": "team" }))
+    .today("2026-12-10");
+let outcome = session.start()?;                       // the first screen
+let outcome = session.event("add", &context, &model)?; // a button: go, set, save, remove, open
+let outcome = session.changed(&model)?;              // a person typed: what the parts show again
+let records = session.records();                     // what the host keeps
+```
+
+Expressions are [CEL](https://cel.dev), evaluated with the same extensions and budget as the verifier, with no clock
+and no network. A session refuses to save while a check of the screen fails, and writes only the entities the
+person's role may write. `call` actions go through blocks the host binds, so a session leaves them to the host.
+
+`vbf-wasm` gives the same session to a web page, with JSON in and out:
+
+```sh
+cargo build -p vbf-wasm --target wasm32-unknown-unknown --release
+wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/vbf_wasm.wasm
+```
 
 ## The command
 
