@@ -670,3 +670,48 @@ fn a_button_stands_out_as_its_variant_says() {
             .is_none()
     );
 }
+
+#[test]
+fn a_button_shows_an_icon_and_computed_words_and_an_icon_may_be_drawn() {
+    let file = common::example("app-shop.vbf.json");
+    let place = Options::new(Locale::new(Language::Portuguese, "BRL"));
+    let messages = a2ui::screen(&file, "home", &place).expect("draws");
+    let bag = json!({ "svgPath": "M6 7h12l-1 13H7L6 7zm3 0a3 3 0 0 1 6 0" });
+
+    // Icon and words, side by side; the words come from the expression.
+    assert_eq!(component(&messages, "p_cart")["child"], "p_cartFace");
+    assert_eq!(
+        component(&messages, "p_cartFace"),
+        &json!({ "id": "p_cartFace", "component": "Row", "children": ["p_cartIcon", "p_cartLabel"],
+                 "align": "center" })
+    );
+    assert_eq!(
+        component(&messages, "p_cartIcon"),
+        &json!({ "id": "p_cartIcon", "component": "Icon", "name": bag })
+    );
+    assert_eq!(
+        component(&messages, "p_cartLabel")["text"],
+        json!({ "@path": "/parts/cart/label" })
+    );
+    assert_eq!(data(&messages)["parts"]["cart"]["label"], "Cart (0)");
+
+    // The icon alone, its words kept for assistive technology.
+    let saved = component(&messages, "p_saved");
+    assert_eq!(saved["child"], "p_savedIcon");
+    assert_eq!(saved["@accessibility"], json!({ "label": "Saved" }));
+    assert_eq!(saved["variant"], "borderless");
+    assert_eq!(component(&messages, "p_savedIcon")["name"], "favorite");
+
+    // Prices are written as the place writes money.
+    let prices: Vec<Value> = data(&messages)["parts"]["items"]["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| row["parts"]["item-price"]["text"].clone())
+        .collect();
+    assert_eq!(prices, vec![json!("R$ 89,90"), json!("R$ 189,00")]);
+
+    let basket = a2ui::screen(&file, "basket", &place).expect("draws");
+    assert_eq!(component(&basket, "p_drawn")["name"], bag);
+    assert_eq!(data(&basket)["parts"]["total"]["text"], "Total R$ 0,00");
+}

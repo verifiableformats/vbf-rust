@@ -51,8 +51,9 @@ pub(super) fn image(
     Ok(())
 }
 
-/// A button that sends its part, so the runtime runs the action of `on`. With `enabled`, a check on the button
-/// turns it off while the expression does not hold.
+/// A button that sends its part, so the runtime runs the action of `on`. Its face is its words, fixed (`label`) or
+/// computed (`value`), with an `icon` before them, or the icon alone (`label_hidden`) with the words kept for
+/// assistive technology. With `enabled`, a check on the button turns it off while the expression does not hold.
 pub(super) fn action_button(
     draw: &Draw<'_>,
     surface: &mut Surface,
@@ -60,33 +61,56 @@ pub(super) fn action_button(
     cid: &str,
 ) -> Result<(), DrawError> {
     let id = part.id();
-    button(
-        surface,
-        cid,
-        part.text("label").unwrap_or_default(),
-        event(id, json!({})),
-        part.text("variant") == Some("primary"),
-    );
-    if part.text("variant") == Some("plain") {
-        if let Some(component) = surface
-            .components
-            .iter_mut()
-            .find(|component| component["id"] == cid)
-        {
-            component["variant"] = json!("borderless");
+    let label: Value = match part.get("value") {
+        Some(value) => {
+            let words = as_written(&words(draw, &draw.value(part, value)?));
+            surface.part_data(id, "label", json!(words));
+            path(&format!("/parts/{id}/label"))
         }
+        None => json!(as_written(part.text("label").unwrap_or_default())),
+    };
+    let icon = part.get("icon").map(glyph);
+    let hidden = part.get("label_hidden") == Some(&Value::Bool(true));
+    let label_id = format!("{cid}Label");
+    let icon_id = format!("{cid}Icon");
+    let child = match (&icon, hidden) {
+        (Some(_), true) => icon_id.clone(),
+        (Some(_), false) => format!("{cid}Face"),
+        (None, _) => label_id.clone(),
+    };
+    let mut component =
+        json!({ "id": cid, "component": "Button", "child": child, "action": event(id, json!({})) });
+    match part.text("variant") {
+        Some("primary") => component["variant"] = json!("primary"),
+        Some("plain") => component["variant"] = json!("borderless"),
+        _ => {}
+    }
+    if hidden && icon.is_some() {
+        component["@accessibility"] = json!({ "label": label });
     }
     if part.get("enabled").is_some() {
         surface.part_data(id, "enabled", json!(draw.holds(part, "enabled")?));
-        let component = surface
-            .components
-            .iter_mut()
-            .find(|component| component["id"] == cid);
-        if let Some(component) = component {
-            component["@checks"] = json!([{ "condition": path(&format!("/parts/{id}/enabled")) }]);
+        component["@checks"] = json!([{ "condition": path(&format!("/parts/{id}/enabled")) }]);
+    }
+    surface.add(component);
+    if let Some(icon) = icon {
+        if !hidden {
+            surface.add(json!({ "id": child, "component": "Row", "children": [icon_id, label_id], "align": "center" }));
+            surface.add(text(&label_id, label));
         }
+        surface.add(json!({ "id": icon_id, "component": "Icon", "name": icon }));
+    } else {
+        surface.add(text(&label_id, label));
     }
     Ok(())
+}
+
+/// The A2UI name of an icon: a name of the set as it is, or a path as the basic catalog's `svgPath`.
+fn glyph(value: &Value) -> Value {
+    match value.get("path") {
+        Some(path) => json!({ "svgPath": path }),
+        None => value.clone(),
+    }
 }
 
 /// A list of the records of an entity: each row shows the fields of `show`, or is the part `template` drawn for its
@@ -432,10 +456,10 @@ pub(super) fn container(
     Ok(())
 }
 
-/// An icon of the A2UI set, labelled for who cannot see it when the part has a label.
+/// An icon of the A2UI set or drawn as a path, labelled for who cannot see it when the part has a label.
 pub(super) fn icon(surface: &mut Surface, part: Part<'_>, cid: &str) {
-    let mut component =
-        json!({ "id": cid, "component": "Icon", "name": part.text("name").unwrap_or_default() });
+    let name = part.get("name").map_or_else(|| json!(""), glyph);
+    let mut component = json!({ "id": cid, "component": "Icon", "name": name });
     if let Some(label) = part.text("label") {
         component["@accessibility"] = json!({ "label": label });
     }
