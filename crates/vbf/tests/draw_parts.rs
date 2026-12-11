@@ -484,3 +484,83 @@ fn words_a_file_writes_are_shown_as_written_never_as_markdown() {
         .expect("the title");
     assert_eq!(title["text"], json!("# \\#1 pick"));
 }
+
+#[test]
+fn a_list_draws_each_record_with_its_template_filtered_and_sorted() {
+    let file = common::example("app-cards.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert_eq!(
+        component(&messages, "p_dishes"),
+        &json!({ "id": "p_dishes", "component": "Column", "children": ["p_dishesRows", "p_dishesEmpty"],
+                 "@metadata": { "extensions": { "vbf_visible": true } } })
+    );
+    let rows = component(&messages, "p_dishesRows");
+    assert_eq!(rows["component"], "List");
+    assert_eq!(
+        rows["children"],
+        json!({ "path": "/parts/dishes/rows", "componentId": "p_dish" })
+    );
+    assert!(
+        rows["@metadata"]["extensions"]["vbf_style"].is_array(),
+        "the list itself carries the style"
+    );
+    assert_eq!(
+        component(&messages, "p_dish"),
+        &json!({ "id": "p_dish", "component": "Card", "child": "p_dishBody" })
+    );
+    assert_eq!(
+        component(&messages, "p_dish_name"),
+        &json!({ "id": "p_dish_name", "component": "Text", "text": { "@path": "parts/dish-name/text" } })
+    );
+    assert_eq!(
+        component(&messages, "p_dish_add")["action"],
+        json!({ "event": { "name": "dish-add", "context": { "record": { "@path": "id" } } } })
+    );
+    assert_eq!(
+        component(&messages, "p_dishesEmptyText"),
+        &json!({ "id": "p_dishesEmptyText", "component": "Text", "text": "No dish has that name." })
+    );
+
+    let names = |messages: &[Value]| -> Vec<Value> {
+        data(messages)["parts"]["dishes"]["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .map(|row| row["parts"]["dish-name"]["text"].clone())
+            .collect()
+    };
+    assert_eq!(names(&messages), vec!["Risotto", "Tart", "Soup"]);
+    assert_eq!(data(&messages)["parts"]["dishes"]["rows"][0]["id"], "d2");
+    assert_eq!(data(&messages)["parts"]["dishes"]["empty"], json!([]));
+
+    let search = english().state(state(&json!({ "search": "o" })));
+    let messages = a2ui::screen(&file, "home", &search).expect("draws");
+    assert_eq!(names(&messages), vec!["Risotto", "Soup"]);
+
+    let none = english().state(state(&json!({ "search": "zzz" })));
+    let messages = a2ui::screen(&file, "home", &none).expect("draws");
+    assert_eq!(names(&messages), Vec::<Value>::new());
+    assert_eq!(data(&messages)["parts"]["dishes"]["empty"], json!([{}]));
+    assert_eq!(
+        component(&messages, "p_dish_name")["text"],
+        json!({ "@path": "parts/dish-name/text" }),
+        "the template is drawn even while no record is shown"
+    );
+}
+
+#[test]
+fn a_list_stops_at_its_limit() {
+    let mut value: Value =
+        serde_json::from_str(&common::example_text("app-cards.vbf.json")).expect("json");
+    value["parts"][2]["limit"] = json!(2);
+    value["parts"][2]["sort"] = json!({ "by": "name" });
+    let file = vbf::File::from_value(value).expect("reads");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    let ids: Vec<Value> = data(&messages)["parts"]["dishes"]["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| row["id"].clone())
+        .collect();
+    assert_eq!(ids, vec![json!("d2"), json!("d1")]);
+}

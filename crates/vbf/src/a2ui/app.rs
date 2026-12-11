@@ -3,9 +3,13 @@
 //!
 //! Each function draws one part as the component `cid`, the id [`Draw::child`] chose for it.
 
+use std::cmp::Ordering;
+
 use serde_json::{Map, Value, json};
 
-use super::{Draw, DrawError, Surface, as_written, button, design, event, path, text};
+use super::{
+    Draw, DrawError, Surface, as_written, button, component_id, design, event, path, text,
+};
 use crate::file::Part;
 
 /// A text, as it is written or as its expression computes it.
@@ -76,24 +80,169 @@ pub(super) fn action_button(
     Ok(())
 }
 
-/// A list of the records of an entity, each row showing the fields of `show`.
-pub(super) fn list(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>, cid: &str) {
+/// A list of the records of an entity: each row shows the fields of `show`, or is the part `template` drawn for its
+/// record. Only the records `filter` keeps are shown, ordered by `sort` and cut to `limit`; with `empty`, its words
+/// show while no record is left.
+///
+/// A2UI repeats one component for every row, binding paths without a leading `/` to the row. So the template is
+/// drawn once for each record, into a surface of its own whose `parts` become that row's data, and its components,
+/// the same for every row, bind to the row: `parts/<part>/...`. Its events carry the row's `record`.
+pub(super) fn list(
+    draw: &Draw<'_>,
+    surface: &mut Surface,
+    part: Part<'_>,
+    cid: &str,
+) -> Result<(), DrawError> {
     let id = part.id();
-    let fields = part.texts("show");
+    let source = part.text("source").unwrap_or_default();
+    let mut records = shown(draw, part, source)?;
+    let empty = part.text("empty");
+    let rows_cid = if empty.is_some() {
+        format!("{cid}Rows")
+    } else {
+        cid.to_owned()
+    };
     let row = format!("{cid}Row");
+    let selects = part.get("on_select").is_some();
+    let template = part.text("template");
+    let repeated = match template {
+        Some(template) if !selects => component_id(template),
+        _ => row.clone(),
+    };
+    if let Some(words) = empty {
+        let empty_cid = format!("{cid}Empty");
+        // The column only holds the rows and the empty words, so a renderer that reads it lays both out in the
+        // list's place.
+        surface.add(json!({
+            "id": cid,
+            "component": "Column",
+            "children": [rows_cid, empty_cid],
+            "@metadata": { "extensions": { "vbf_visible": true } },
+        }));
+        surface.add(json!({
+            "id": rows_cid,
+            "component": "List",
+            "children": { "path": format!("/parts/{id}/rows"), "componentId": repeated },
+        }));
+        surface.add(json!({
+            "id": empty_cid,
+            "component": "Column",
+            "children": { "path": format!("/parts/{id}/empty"), "componentId": format!("{empty_cid}Text") },
+            "@metadata": { "extensions": { "vbf_visible": true } },
+        }));
+        surface.add(text(&format!("{empty_cid}Text"), as_written(words)));
+        let none = if records.is_empty() {
+            json!([{}])
+        } else {
+            json!([])
+        };
+        surface.part_data(id, "empty", none);
+    } else {
+        surface.add(json!({
+            "id": rows_cid,
+            "component": "List",
+            "children": { "path": format!("/parts/{id}/rows"), "componentId": repeated },
+        }));
+    }
+    let rows = match template {
+        Some(template) => {
+            let drawn = template_rows(draw, surface, template, &mut records)?;
+            if selects {
+                surface.add(json!({
+                    "id": row,
+                    "component": "Button",
+                    "child": drawn,
+                    "variant": "borderless",
+                    "action": event(id, json!({ "record": path("id") })),
+                }));
+            }
+            Value::Array(
+                records
+                    .iter()
+                    .map(|record| record.row.clone())
+                    .collect::<Vec<_>>(),
+            )
+        }
+        None => field_rows(draw, surface, part, &row, source, &records),
+    };
+    surface.part_data(id, "rows", rows);
+    surface.style(&rows_cid, design::styles(draw.file, part));
+    Ok(())
+}
+
+/// A record a list shows, and the data of its row once it is drawn.
+struct Shown<'a> {
+    record: &'a Value,
+    row: Value,
+}
+
+/// The records of the entity a list shows: those `filter` keeps, ordered by `sort` and cut to `limit`.
+fn shown<'a>(draw: &Draw<'a>, part: Part<'_>, source: &str) -> Result<Vec<Shown<'a>>, DrawError> {
+    let mut records = Vec::new();
+    for record in draw.records(source) {
+        if part.get("filter").is_none() || draw.for_item(Some(record)).holds(part, "filter")? {
+            records.push(record);
+        }
+    }
+    if let Some(sort) = part.get("sort") {
+        let by = sort.get("by").and_then(Value::as_str).unwrap_or_default();
+        let descending = sort.get("order").and_then(Value::as_str) == Some("descending");
+        records.sort_by(|a, b| {
+            let order = compare(a.get(by), b.get(by));
+            if descending { order.reverse() } else { order }
+        });
+    }
+    if let Some(limit) = part
+        .get("limit")
+        .and_then(Value::as_u64)
+        .and_then(|limit| usize::try_from(limit).ok())
+    {
+        records.truncate(limit);
+    }
+    Ok(records
+        .into_iter()
+        .map(|record| Shown {
+            record,
+            row: Value::Null,
+        })
+        .collect())
+}
+
+/// The order of two values of a field: numbers by size, texts and booleans in their order, and a record without the
+/// field after one with it.
+fn compare(a: Option<&Value>, b: Option<&Value>) -> Ordering {
+    match (a, b) {
+        (Some(Value::Number(a)), Some(Value::Number(b))) => a
+            .as_f64()
+            .partial_cmp(&b.as_f64())
+            .unwrap_or(Ordering::Equal),
+        (Some(Value::String(a)), Some(Value::String(b))) => a.cmp(b),
+        (Some(Value::Bool(a)), Some(Value::Bool(b))) => a.cmp(b),
+        (Some(Value::Null) | None, Some(Value::Null) | None) => Ordering::Equal,
+        (Some(Value::Null) | None, Some(_)) => Ordering::Greater,
+        (Some(_), Some(Value::Null) | None) => Ordering::Less,
+        _ => Ordering::Equal,
+    }
+}
+
+/// Rows that show fields of their record, each a card, or a button when the list has `on_select`.
+fn field_rows(
+    draw: &Draw<'_>,
+    surface: &mut Surface,
+    part: Part<'_>,
+    row: &str,
+    source: &str,
+    records: &[Shown<'_>],
+) -> Value {
+    let fields = part.texts("show");
     let row_fields = format!("{row}Fields");
-    surface.add(json!({
-        "id": cid,
-        "component": "List",
-        "children": { "path": format!("/parts/{id}/rows"), "componentId": row },
-    }));
     if part.get("on_select").is_some() {
         surface.add(json!({
             "id": row,
             "component": "Button",
             "child": row_fields,
             "variant": "borderless",
-            "action": event(id, json!({ "record": path("id") })),
+            "action": event(part.id(), json!({ "record": path("id") })),
         }));
     } else {
         surface.add(json!({ "id": row, "component": "Card", "child": row_fields }));
@@ -106,26 +255,96 @@ pub(super) fn list(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>, cid: 
     for field in &fields {
         surface.add(text(&format!("{row}_{field}"), path(field)));
     }
-    let source = part.text("source").unwrap_or_default();
-    let rows: Vec<Value> = draw
-        .records(source)
-        .iter()
-        .map(|record| {
-            let mut row = Map::new();
-            row.insert(
-                "id".into(),
-                record.get("id").cloned().unwrap_or(Value::Null),
-            );
-            for &field in &fields {
+    Value::Array(
+        records
+            .iter()
+            .map(|shown| {
+                let mut row = Map::new();
                 row.insert(
-                    field.into(),
-                    Value::String(as_written(&record_words(draw, source, record, field))),
+                    "id".into(),
+                    shown.record.get("id").cloned().unwrap_or(Value::Null),
                 );
+                for &field in &fields {
+                    row.insert(
+                        field.into(),
+                        Value::String(as_written(&record_words(draw, source, shown.record, field))),
+                    );
+                }
+                Value::Object(row)
+            })
+            .collect(),
+    )
+}
+
+/// Draws the template of a list for each record, filling in the data of each row, and adds its components once,
+/// bound to the row. Gives the id of the component that draws the template.
+fn template_rows(
+    draw: &Draw<'_>,
+    surface: &mut Surface,
+    template: &str,
+    records: &mut [Shown<'_>],
+) -> Result<String, DrawError> {
+    let mut components = None;
+    let mut drawn = component_id(template);
+    for shown in records.iter_mut() {
+        let mut row = Surface::default();
+        drawn = draw
+            .for_item(Some(shown.record))
+            .child(&mut row, template)?;
+        let mut data = Map::new();
+        data.insert(
+            "id".into(),
+            shown.record.get("id").cloned().unwrap_or(Value::Null),
+        );
+        data.insert(
+            "parts".into(),
+            row.data.remove("parts").unwrap_or_else(|| json!({})),
+        );
+        shown.row = Value::Object(data);
+        components.get_or_insert(row.components);
+    }
+    let components = if let Some(components) = components {
+        components
+    } else {
+        let mut row = Surface::default();
+        drawn = draw.for_item(None).child(&mut row, template)?;
+        row.components
+    };
+    // The template's own component first, so a renderer meets each parent before its children.
+    let (own, inside): (Vec<Value>, Vec<Value>) = components
+        .into_iter()
+        .partition(|component| component["id"] == drawn.as_str());
+    for mut component in own.into_iter().chain(inside) {
+        bind_to_row(&mut component);
+        if let Some(context) = component
+            .pointer_mut("/action/event/context")
+            .and_then(Value::as_object_mut)
+        {
+            context.entry("record").or_insert_with(|| path("id"));
+        }
+        surface.add(component);
+    }
+    Ok(drawn)
+}
+
+/// Makes the paths of a component that point at what its parts show point at the row it is repeated for.
+fn bind_to_row(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            for (key, value) in object.iter_mut() {
+                match value {
+                    Value::String(at)
+                        if (key == "@path" || key == "path") && at.starts_with("/parts/") =>
+                    {
+                        at.remove(0);
+                    }
+                    _ => bind_to_row(value),
+                }
             }
-            Value::Object(row)
-        })
-        .collect();
-    surface.part_data(id, "rows", Value::Array(rows));
+        }
+        Value::Array(values) => values.iter_mut().for_each(bind_to_row),
+        _ => {}
+    }
 }
 
 /// A row, a column or a card of other parts. A card in A2UI holds one child, so its parts sit in a column.

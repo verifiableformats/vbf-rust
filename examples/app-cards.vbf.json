@@ -1,0 +1,48 @@
+{
+  "$schema": "vbf/0",
+  "name": "Menu cards",
+  "uses": ["app@0.1.0", "food@0.1.0"],
+  "data": { "Dish": { "kind": "food:MenuItem", "access": { "read": ["anyone"], "write": [] } } },
+  "records": {
+    "Dish": [
+      { "id": "d1", "name": "Soup", "section": "Starters", "price": 1800 },
+      { "id": "d2", "name": "Risotto", "section": "Mains", "price": 4200 },
+      { "id": "d3", "name": "Tart", "section": "Desserts", "price": 2100 }
+    ]
+  },
+  "parts": [
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Menu",
+      "start": true,
+      "state": { "search": { "type": "string" }, "picked": { "type": "string" } },
+      "children": ["search", "dishes"]
+    },
+    { "id": "search", "kind": "app:TextField", "label": "Search", "bind": "/search" },
+    {
+      "id": "dishes",
+      "kind": "app:List",
+      "source": "Dish",
+      "template": "dish",
+      "filter": { "expr": "item.name.contains(state.search)" },
+      "sort": { "by": "price", "order": "descending" },
+      "limit": 12,
+      "empty": "No dish has that name.",
+      "style": {
+        "display": "grid",
+        "gridTemplateColumns": "repeat(auto-fill, minmax(160px, 1fr))",
+        "gap": 16
+      }
+    },
+    { "id": "dish", "kind": "app:Card", "children": ["dish-name", "dish-price", "dish-add"] },
+    { "id": "dish-name", "kind": "app:Text", "value": { "expr": "item.name" } },
+    { "id": "dish-price", "kind": "app:Text", "value": { "expr": "string(double(item.price) / 100.0)" } },
+    {
+      "id": "dish-add",
+      "kind": "app:Button",
+      "label": "Pick",
+      "on": { "set": "/picked", "to": { "expr": "item.id" } }
+    }
+  ]
+}

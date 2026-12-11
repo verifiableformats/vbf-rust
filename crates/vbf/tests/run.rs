@@ -292,3 +292,17 @@ fn opening_a_modal_changes_nothing() {
             .all(|message| message.get("createSurface").is_none())
     );
 }
+
+#[test]
+fn a_button_drawn_for_each_record_acts_on_its_record() {
+    let mut session = session("app-cards.vbf.json");
+    let outcome = session.start().expect("starts");
+    let outcome = session
+        .event(
+            "dish-add",
+            &json!({ "record": "d3" }),
+            &model(&outcome.messages),
+        )
+        .expect("runs");
+    assert_eq!(model(&outcome.messages)["state"]["picked"], "d3");
+}

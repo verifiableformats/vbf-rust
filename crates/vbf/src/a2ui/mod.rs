@@ -11,13 +11,14 @@
 //! | `/state`          | The state of the screen; fields are bound to it.                                  |
 //! | `/views/<part>`   | What a person sets that is not state: a table's `query`, a choice of one's `value`. |
 //! | `/parts/<part>`   | What a part shows: rows, lanes, computed texts, and whether checks hold.          |
+//! | `.../rows/<n>/parts` | What the parts a list draws for each record show, bound from inside the row.  |
 //!
 //! Pressing something sends an A2UI event whose name is the id of the part, so the runtime finds the action in the
 //! file ([`crate::run::Session`] runs them):
 //!
 //! | Event name     | Sent by                                         | Context                                  |
 //! | -------------- | ----------------------------------------------- | ---------------------------------------- |
-//! | a button's id  | `app:Button`                                    | nothing                                  |
+//! | a button's id  | `app:Button`                                    | nothing, or `record` when a list draws it |
 //! | a part's id    | a row, card or entry of a list, table, board or calendar with `on_select` | `record`       |
 //! | `<board>.move` | the buttons that move a card of a `workspace:Board` | `record` and the lane's `value`      |
 //! | `<cal>.month`  | the buttons beside the title of a `workspace:Calendar` | `shift`: `-1` or `1`              |
@@ -196,6 +197,7 @@ pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surfac
         scope: Scope::new(&records(file, options), options.user.as_ref())
             .with("state", Value::Object(state.clone())),
         state,
+        lenient: false,
     };
     let mut surface = Surface::for_file(file);
     let title = format!("{}Title", component_id(id));
@@ -287,6 +289,7 @@ pub fn item(
         options,
         scope: Scope::new(&records(file, options), options.user.as_ref()),
         state: Map::new(),
+        lenient: false,
     };
     food::item(&draw, part, item)
 }
@@ -298,6 +301,9 @@ struct Draw<'a> {
     /// What expressions read: the records, the person and the state of the screen.
     scope: Scope,
     state: Map<String, Value>,
+    /// Draws a part only for the shape of its components, with no record to read: an expression that fails gives
+    /// `null`, and a condition that fails does not hold.
+    lenient: bool,
 }
 
 impl<'a> Draw<'a> {
@@ -323,24 +329,43 @@ impl<'a> Draw<'a> {
             .map_or(&[], |entity| self.records(entity))
     }
 
+    /// The same screen, drawing for one record of a list, which expressions read as `item`; `None` draws for no
+    /// record, only for the shape of the components.
+    fn for_item(&self, item: Option<&Value>) -> Self {
+        Self {
+            file: self.file,
+            options: self.options,
+            scope: self
+                .scope
+                .clone()
+                .with("item", item.cloned().unwrap_or(Value::Null)),
+            state: self.state.clone(),
+            lenient: item.is_none(),
+        }
+    }
+
     /// The value of a field of a part that may be an expression.
     fn value(&self, part: Part<'_>, value: &Value) -> Result<Value, DrawError> {
-        self.scope
-            .value(value)
-            .map_err(|says| DrawError::Expression {
+        match self.scope.value(value) {
+            Ok(value) => Ok(value),
+            Err(_) if self.lenient => Ok(Value::Null),
+            Err(says) => Err(DrawError::Expression {
                 part: part.id().to_owned(),
                 says,
-            })
+            }),
+        }
     }
 
     /// Whether a condition of a part holds; a part without it holds.
     fn holds(&self, part: Part<'_>, field: &str) -> Result<bool, DrawError> {
-        self.scope
-            .holds(part.get(field))
-            .map_err(|says| DrawError::Expression {
+        match self.scope.holds(part.get(field)) {
+            Ok(holds) => Ok(holds),
+            Err(_) if self.lenient => Ok(false),
+            Err(says) => Err(DrawError::Expression {
                 part: part.id().to_owned(),
                 says,
-            })
+            }),
+        }
     }
 
     /// What a person set on a view of a part, such as the query of a table.
@@ -388,7 +413,8 @@ impl<'a> Draw<'a> {
             "app:Video" | "app:Audio" => app::media(self, surface, part, cid)?,
             "app:Modal" => app::modal(self, surface, part, cid)?,
             "app:Button" => app::action_button(self, surface, part, cid)?,
-            "app:List" => app::list(self, surface, part, cid),
+            // A list styles the component that lays out its rows, which is not always `cid`.
+            "app:List" => return app::list(self, surface, part, cid),
             "app:Row" | "app:Column" | "app:Card" => app::container(self, surface, part, cid)?,
             "app:Tabs" => app::tabs(self, surface, part, cid)?,
             "app:TextField" | "app:Choice" | "app:DateField" | "app:CheckBox" => {
