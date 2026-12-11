@@ -1,6 +1,6 @@
 These files are copied from these repositories, at these commits:
 
-- https://github.com/verifiableformats/vbf at ddccc23c0f100bc8c85ac812e6d804066f065c4b
+- https://github.com/verifiableformats/vbf at 369216134013e4de6f54f82b17c86eca9a264ea9
 - https://github.com/verifiableformats/vbf-pack-app at 3954df746df0093fd792df4412aea683edcbd6d7
 - https://github.com/verifiableformats/vbf-pack-content at 5ce003d15123a366a3b981fdc1a357c776d0f8bd
 - https://github.com/verifiableformats/vbf-pack-country-br at b994641daae697163b6505f2656cf2700c1e2890

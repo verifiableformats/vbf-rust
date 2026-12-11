@@ -13,7 +13,7 @@
       "title": "Tables",
       "start": true,
       "state": { "added": { "type": "boolean", "start": false } },
-      "children": ["tables", "add", "help"]
+      "children": ["tables", "add", "help", "clear"]
     },
     {
       "id": "tables",
@@ -41,6 +41,12 @@
       "on": { "open": { "expr": "'https://example.org/help'" } }
     },
     { "id": "info", "kind": "app:Screen", "title": "Added", "children": ["back"] },
-    { "id": "back", "kind": "app:Button", "label": "Back", "on": { "back": true } }
+    { "id": "back", "kind": "app:Button", "label": "Back", "on": { "back": true } },
+    {
+      "id": "clear",
+      "kind": "app:Button",
+      "label": "Remove the extra tables",
+      "on": { "remove": "Table", "where": { "expr": "item.id != 't1'" } }
+    }
   ]
 }

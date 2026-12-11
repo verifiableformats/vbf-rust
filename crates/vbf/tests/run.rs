@@ -306,3 +306,46 @@ fn a_button_drawn_for_each_record_acts_on_its_record() {
         .expect("runs");
     assert_eq!(model(&outcome.messages)["state"]["picked"], "d3");
 }
+
+#[test]
+fn remove_with_where_removes_every_record_that_matches() {
+    let mut session = session("core-actions.vbf.json").user(json!({ "id": "bo", "role": "staff" }));
+    let outcome = session.start().expect("starts");
+    let outcome = session
+        .event("add", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    let outcome = session
+        .event("back", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    let outcome = session
+        .event("add", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    let outcome = session
+        .event("back", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    assert_eq!(session.records()["Table"].as_array().unwrap().len(), 3);
+    let outcome = session
+        .event("clear", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    assert!(outcome.saved);
+    assert_eq!(
+        session.records()["Table"],
+        json!([{ "id": "t1", "label": "Table 1" }])
+    );
+
+    // Nothing left to remove is not a failure.
+    let outcome = session
+        .event("clear", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    assert!(outcome.says.is_empty());
+}
+
+#[test]
+fn remove_with_where_needs_a_role_that_may_write() {
+    let mut session = session("core-actions.vbf.json");
+    let outcome = session.start().expect("starts");
+    let outcome = session
+        .event("clear", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    assert_eq!(outcome.says, vec!["You may not change these records."]);
+}
