@@ -26,8 +26,14 @@
 //! | `<menu>.close` | the item surface                                | nothing                                  |
 //! | a cart's id    | the pay button of a `food:Cart`                 | `table`, when the screen has one         |
 //! | a kitchen's id | an order of a `food:Kitchen`                    | `order` and its next `status`            |
+//! | a modal's id   | the button that opens an `app:Modal`            | nothing: the renderer opens it           |
+//!
+//! How a file looks travels in the extensions A2UI leaves to renderers, so a renderer that does not know them still
+//! draws every part: the surface's `metadata.extensions.vbf_design` holds the file's `app:Design`, and a component's
+//! `@metadata.extensions.vbf_style` the styles of the part it draws ([`design`]).
 
 mod app;
+mod design;
 mod food;
 mod workspace;
 
@@ -191,7 +197,7 @@ pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surfac
             .with("state", Value::Object(state.clone())),
         state,
     };
-    let mut surface = Surface::default();
+    let mut surface = Surface::for_file(file);
     let title = format!("{}Title", component_id(id));
     let mut children = vec![Value::String(title.clone())];
     surface.add(json!({
@@ -203,6 +209,7 @@ pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surfac
         children.push(Value::String(draw.child(&mut surface, child)?));
     }
     surface.add(json!({ "id": "root", "component": "Column", "children": children }));
+    surface.style("root", design::styles(file, part));
     surface
         .data
         .insert("state".into(), Value::Object(draw.state.clone()));
@@ -373,6 +380,11 @@ impl<'a> Draw<'a> {
         match part.kind() {
             "app:Text" => app::text_part(self, surface, part, cid)?,
             "app:Image" => app::image(self, surface, part, cid)?,
+            "app:Icon" => app::icon(surface, part, cid),
+            "app:Divider" => app::divider(surface, part, cid),
+            "app:Slider" => app::slider(self, surface, part, cid)?,
+            "app:Video" | "app:Audio" => app::media(self, surface, part, cid)?,
+            "app:Modal" => app::modal(self, surface, part, cid)?,
             "app:Button" => app::action_button(self, surface, part, cid)?,
             "app:List" => app::list(self, surface, part, cid),
             "app:Row" | "app:Column" | "app:Card" => app::container(self, surface, part, cid)?,
@@ -394,6 +406,7 @@ impl<'a> Draw<'a> {
                 });
             }
         }
+        surface.style(cid, design::styles(self.file, part));
         Ok(())
     }
 }
@@ -406,11 +419,37 @@ impl<'a> Draw<'a> {
 pub(crate) struct Surface {
     components: Vec<Value>,
     data: Map<String, Value>,
+    /// The file's design, which the surface carries for the renderer.
+    design: Option<Value>,
 }
 
 impl Surface {
+    /// An empty surface of a file, carrying its design.
+    fn for_file(file: &File) -> Self {
+        Self {
+            design: design::design(file),
+            ..Self::default()
+        }
+    }
+
     fn add(&mut self, component: Value) {
         self.components.push(component);
+    }
+
+    /// Gives a component the styles it is drawn with; an empty list gives it none.
+    fn style(&mut self, cid: &str, styles: Vec<Value>) {
+        if styles.is_empty() {
+            return;
+        }
+        if let Some(component) = self
+            .components
+            .iter_mut()
+            .find(|component| component["id"] == cid)
+        {
+            let mut extensions = Map::new();
+            extensions.insert("vbf_style".to_owned(), Value::Array(styles));
+            component["@metadata"] = json!({ "extensions": extensions });
+        }
     }
 
     /// Sets data of the surface, at the top of its data model.
@@ -457,8 +496,12 @@ impl Surface {
             let root = self.components.remove(root);
             self.components.insert(0, root);
         }
+        let mut create = json!({ "surfaceId": id, "catalogId": CATALOG });
+        if let Some(design) = self.design {
+            create["metadata"] = json!({ "extensions": { "vbf_design": design } });
+        }
         vec![
-            json!({ "version": VERSION, "createSurface": { "surfaceId": id, "catalogId": CATALOG } }),
+            json!({ "version": VERSION, "createSurface": create }),
             json!({ "version": VERSION, "updateComponents": { "surfaceId": id, "components": self.components } }),
             json!({ "version": VERSION, "updateDataModel": { "surfaceId": id, "path": "/", "value": self.data } }),
         ]

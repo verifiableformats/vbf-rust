@@ -1,0 +1,27 @@
+{
+  "$schema": "vbf/0",
+  "name": "Player",
+  "uses": ["app@0.1.0"],
+  "parts": [
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Player",
+      "start": true,
+      "state": { "volume": { "type": "number", "start": 5 } },
+      "children": ["star", "line", "volume", "clip", "song", "more"]
+    },
+    { "id": "star", "kind": "app:Icon", "name": "star", "label": "Favourite" },
+    { "id": "line", "kind": "app:Divider" },
+    { "id": "volume", "kind": "app:Slider", "label": "Volume", "bind": "/volume", "max": 10, "steps": 10 },
+    { "id": "clip", "kind": "app:Video", "src": { "expr": "'https://example.com/clip.mp4'" } },
+    {
+      "id": "song",
+      "kind": "app:Audio",
+      "src": { "expr": "'https://example.com/song.mp3'" },
+      "description": "A song"
+    },
+    { "id": "more", "kind": "app:Modal", "label": "About", "children": ["about"] },
+    { "id": "about", "kind": "app:Text", "text": "A player of one clip and one song." }
+  ]
+}

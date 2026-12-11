@@ -176,7 +176,10 @@ fn a_metric_shows_its_value() {
     let messages = a2ui::screen(&file, "home", &english()).expect("draws");
     assert_eq!(
         component(&messages, "p_open"),
-        &json!({ "id": "p_open", "component": "Card", "child": "p_openBody" })
+        &json!({ "id": "p_open", "component": "Card", "child": "p_openBody",
+                 "@metadata": { "extensions": { "vbf_style": [
+                     { "padding": 16, "borderRadius": 16, "backgroundColor": "#eef6f1" }
+                 ] } } })
     );
     assert_eq!(
         component(&messages, "p_openValue"),
@@ -336,4 +339,101 @@ fn a_list_shows_linked_records_by_name_and_values_by_label() {
     );
     assert_eq!(rows[1]["shelf"], "");
     assert_eq!(rows[1]["status"], "To read");
+}
+
+fn styles(component: &Value) -> &Value {
+    &component["@metadata"]["extensions"]["vbf_style"]
+}
+
+#[test]
+fn the_surface_carries_the_design_and_each_part_its_styles() {
+    let file = common::example("app-styled.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    let design = &messages[0]["createSurface"]["metadata"]["extensions"]["vbf_design"];
+    assert_eq!(design["variables"]["--leaf"], json!("#0b5d3b"));
+    assert_eq!(
+        design["variables"]["@media (prefers-color-scheme: dark)"]["--leaf"],
+        json!("#5fd39a")
+    );
+    assert_eq!(design["app"]["backgroundColor"], json!("var(--ground)"));
+    assert_eq!(design["styles"]["title"]["fontSize"], json!(40));
+    assert_eq!(design["styles"]["app:Button"]["borderRadius"], json!(999));
+    assert_eq!(design["keyframes"]["rise"]["to"], json!({ "opacity": 1 }));
+    assert_eq!(design["fonts"][0]["family"], json!("Fraunces"));
+    assert!(
+        design.get("kinds").is_none(),
+        "the kinds' styles are named styles"
+    );
+
+    assert_eq!(styles(component(&messages, "p_heading")), &json!(["title"]));
+    assert_eq!(
+        styles(component(&messages, "p_walk")),
+        &json!(["habit", { "gap": 16 }])
+    );
+    assert_eq!(
+        styles(component(&messages, "p_walk_icon")),
+        &json!([{ "color": "var(--leaf)" }])
+    );
+    assert_eq!(
+        styles(component(&messages, "p_moreTrigger")),
+        &json!(["app:Button"])
+    );
+    assert!(
+        component(&messages, "p_walk_text")
+            .get("@metadata")
+            .is_none(),
+        "a part without a style carries none"
+    );
+}
+
+#[test]
+fn a_file_without_a_design_draws_without_one() {
+    let file = common::example("app-smallest.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert!(messages[0]["createSurface"].get("metadata").is_none());
+}
+
+#[test]
+fn icons_dividers_sliders_media_and_modals() {
+    let file = common::example("app-parts.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert_eq!(
+        component(&messages, "p_star"),
+        &json!({ "id": "p_star", "component": "Icon", "name": "star",
+                 "@accessibility": { "label": "Favourite" } })
+    );
+    assert_eq!(
+        component(&messages, "p_line"),
+        &json!({ "id": "p_line", "component": "Divider", "axis": "horizontal" })
+    );
+    assert_eq!(
+        component(&messages, "p_volume"),
+        &json!({ "id": "p_volume", "component": "Slider", "label": "Volume", "min": 0, "max": 10, "steps": 10,
+                 "value": { "@path": "/state/volume" } })
+    );
+    assert_eq!(
+        component(&messages, "p_clip"),
+        &json!({ "id": "p_clip", "component": "Video", "url": { "@path": "/parts/clip/url" } })
+    );
+    assert_eq!(
+        component(&messages, "p_song"),
+        &json!({ "id": "p_song", "component": "AudioPlayer", "url": { "@path": "/parts/song/url" },
+                 "description": "A song" })
+    );
+    assert_eq!(
+        data(&messages)["parts"]["clip"]["url"],
+        json!("https://example.com/clip.mp4")
+    );
+    assert_eq!(
+        component(&messages, "p_more"),
+        &json!({ "id": "p_more", "component": "Modal", "trigger": "p_moreTrigger", "content": "p_moreContent" })
+    );
+    assert_eq!(
+        component(&messages, "p_moreTrigger")["component"],
+        json!("Button")
+    );
+    assert_eq!(
+        component(&messages, "p_moreContent"),
+        &json!({ "id": "p_moreContent", "component": "Column", "children": ["p_about"] })
+    );
 }

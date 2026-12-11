@@ -1,10 +1,10 @@
 These files are copied from these repositories, at these commits:
 
-- https://github.com/verifiableformats/vbf at 025d0c26e975aa5f99cca2402948760e103d3717
-- https://github.com/verifiableformats/vbf-pack-app at bd49a4f30fa060ec9615a9e3e220054324c7f518
-- https://github.com/verifiableformats/vbf-pack-content at e9cbefe760c27256b09805d670c9d61dbf19c532
-- https://github.com/verifiableformats/vbf-pack-country-br at 197ad73c2c3053483ae4dd05a810d0b83bc6b767
-- https://github.com/verifiableformats/vbf-pack-food at a5672af576731a0483477d1e91df3cbc0b85904a
-- https://github.com/verifiableformats/vbf-pack-workspace at e6a3008ef5d88f3fbdd545b330ecfc8f1b0127a8
+- https://github.com/verifiableformats/vbf at cb6d769d1103a975cf518bdcd8ea2282177a01fb
+- https://github.com/verifiableformats/vbf-pack-app at dc36673ea0f99acba359141c3781e9f4ec51fed4
+- https://github.com/verifiableformats/vbf-pack-content at 5ce003d15123a366a3b981fdc1a357c776d0f8bd
+- https://github.com/verifiableformats/vbf-pack-country-br at b994641daae697163b6505f2656cf2700c1e2890
+- https://github.com/verifiableformats/vbf-pack-food at 29ec3543cdaab0d35f54fb7cd0dc1fa21ddc1306
+- https://github.com/verifiableformats/vbf-pack-workspace at a69ba149ee251cb9a5a7e386b88bd837a3a7dd89
 
 Run `scripts/sync-examples.sh path/to/vbf path/to/packs` to copy them again.

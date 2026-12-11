@@ -1,10 +1,11 @@
-//! The parts of the app pack: texts, images, buttons, lists, containers and fields bound to the state of a screen.
+//! The parts of the app pack: texts, images, icons, media, buttons, lists, containers and fields bound to the state of
+//! a screen.
 //!
 //! Each function draws one part as the component `cid`, the id [`Draw::child`] chose for it.
 
 use serde_json::{Map, Value, json};
 
-use super::{Draw, DrawError, Surface, button, event, path, text};
+use super::{Draw, DrawError, Surface, button, design, event, path, text};
 use crate::file::Part;
 
 /// A text, as it is written or as its expression computes it.
@@ -149,6 +150,106 @@ pub(super) fn container(
             surface.add(json!({ "id": cid, "component": component, "children": children }));
         }
     }
+    Ok(())
+}
+
+/// An icon of the A2UI set, labelled for who cannot see it when the part has a label.
+pub(super) fn icon(surface: &mut Surface, part: Part<'_>, cid: &str) {
+    let mut component =
+        json!({ "id": cid, "component": "Icon", "name": part.text("name").unwrap_or_default() });
+    if let Some(label) = part.text("label") {
+        component["@accessibility"] = json!({ "label": label });
+    }
+    surface.add(component);
+}
+
+/// A line between parts, across or down.
+pub(super) fn divider(surface: &mut Surface, part: Part<'_>, cid: &str) {
+    let axis = part.text("axis").unwrap_or("horizontal");
+    surface.add(json!({ "id": cid, "component": "Divider", "axis": axis }));
+}
+
+/// A slider bound to a number of the screen's state. With `enabled`, a check turns it off while the expression does
+/// not hold, as on a button.
+pub(super) fn slider(
+    draw: &Draw<'_>,
+    surface: &mut Surface,
+    part: Part<'_>,
+    cid: &str,
+) -> Result<(), DrawError> {
+    let id = part.id();
+    let name = part
+        .text("bind")
+        .unwrap_or_default()
+        .trim_start_matches('/');
+    let mut component = json!({
+        "id": cid,
+        "component": "Slider",
+        "label": part.text("label").unwrap_or_default(),
+        "min": part.get("min").cloned().unwrap_or(json!(0)),
+        "max": part.get("max").cloned().unwrap_or(json!(0)),
+        "value": path(&format!("/state/{name}")),
+    });
+    if let Some(steps) = part.get("steps") {
+        component["steps"] = steps.clone();
+    }
+    if part.get("enabled").is_some() {
+        surface.part_data(id, "enabled", json!(draw.holds(part, "enabled")?));
+        component["@checks"] = json!([{ "condition": path(&format!("/parts/{id}/enabled")) }]);
+    }
+    surface.add(component);
+    Ok(())
+}
+
+/// A video or a sound, from the address its expression computes, and a video's poster from its own.
+pub(super) fn media(
+    draw: &Draw<'_>,
+    surface: &mut Surface,
+    part: Part<'_>,
+    cid: &str,
+) -> Result<(), DrawError> {
+    let id = part.id();
+    let url = draw.value(part, part.get("src").unwrap_or(&Value::Null))?;
+    surface.part_data(id, "url", url);
+    let mut component = json!({ "id": cid, "url": path(&format!("/parts/{id}/url")) });
+    if part.kind() == "app:Video" {
+        component["component"] = json!("Video");
+        if let Some(poster) = part.get("poster") {
+            surface.part_data(id, "poster", draw.value(part, poster)?);
+            component["posterUrl"] = path(&format!("/parts/{id}/poster"));
+        }
+    } else {
+        component["component"] = json!("AudioPlayer");
+        component["description"] = json!(part.text("description").unwrap_or_default());
+    }
+    surface.add(component);
+    Ok(())
+}
+
+/// A modal: a button with its label opens it, and its parts sit in a column. The renderer opens it; the button's
+/// event changes nothing.
+pub(super) fn modal(
+    draw: &Draw<'_>,
+    surface: &mut Surface,
+    part: Part<'_>,
+    cid: &str,
+) -> Result<(), DrawError> {
+    let trigger = format!("{cid}Trigger");
+    let content = format!("{cid}Content");
+    let mut children = Vec::new();
+    for child in part.texts("children") {
+        children.push(draw.child(surface, child)?);
+    }
+    surface.add(json!({ "id": cid, "component": "Modal", "trigger": trigger, "content": content }));
+    button(
+        surface,
+        &trigger,
+        part.text("label").unwrap_or_default(),
+        event(part.id(), json!({})),
+        false,
+    );
+    surface.style(&trigger, design::kind(draw.file, "app:Button"));
+    surface.add(json!({ "id": content, "component": "Column", "children": children }));
     Ok(())
 }
 

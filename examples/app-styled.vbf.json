@@ -1,0 +1,81 @@
+{
+  "$schema": "vbf/0",
+  "name": "Habits",
+  "uses": ["app@0.1.0"],
+  "parts": [
+    {
+      "id": "look",
+      "kind": "app:Design",
+      "fonts": [
+        {
+          "family": "Fraunces",
+          "src": "https://fonts.googleapis.com/css2?family=Fraunces:wght@400;700&display=swap"
+        }
+      ],
+      "variables": {
+        "--ink": "#10261d",
+        "--ground": "#f3efe4",
+        "--leaf": "#0b5d3b",
+        "@media (prefers-color-scheme: dark)": {
+          "--ink": "#eef3ee",
+          "--ground": "#0d1a14",
+          "--leaf": "#5fd39a"
+        }
+      },
+      "app": {
+        "backgroundColor": "var(--ground)",
+        "color": "var(--ink)",
+        "fontFamily": "Inter, system-ui, sans-serif",
+        "accentColor": "var(--leaf)"
+      },
+      "kinds": {
+        "app:Button": {
+          "backgroundColor": "var(--leaf)",
+          "color": "var(--ground)",
+          "border": "none",
+          "borderRadius": 999,
+          "padding": "12px 20px",
+          "transition": "transform 160ms ease",
+          ":active": { "transform": "scale(0.97)" }
+        }
+      },
+      "styles": {
+        "title": { "fontFamily": "Fraunces, serif", "fontSize": 40, "fontWeight": 700, "lineHeight": 1.05 },
+        "habit": {
+          "display": "flex",
+          "alignItems": "center",
+          "gap": 12,
+          "padding": 16,
+          "borderRadius": 24,
+          "backgroundColor": "color-mix(in oklab, var(--leaf) 12%, var(--ground))",
+          "animation": "rise 300ms ease-out both",
+          "@media (prefers-reduced-motion: reduce)": { "animation": "none" }
+        }
+      },
+      "keyframes": {
+        "rise": { "from": { "opacity": 0, "transform": "translateY(8px)" }, "to": { "opacity": 1 } }
+      }
+    },
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Habits",
+      "start": true,
+      "state": { "minutes": { "type": "number", "start": 20 } },
+      "children": ["heading", "walk", "line", "minutes", "more"]
+    },
+    { "id": "heading", "kind": "app:Text", "text": "Today", "style": "title" },
+    {
+      "id": "walk",
+      "kind": "app:Row",
+      "children": ["walk-icon", "walk-text"],
+      "style": ["habit", { "gap": 16 }]
+    },
+    { "id": "walk-icon", "kind": "app:Icon", "name": "favorite", "style": { "color": "var(--leaf)" } },
+    { "id": "walk-text", "kind": "app:Text", "text": "Walk for 20 minutes" },
+    { "id": "line", "kind": "app:Divider" },
+    { "id": "minutes", "kind": "app:Slider", "label": "Minutes", "bind": "/minutes", "max": 60, "steps": 12 },
+    { "id": "more", "kind": "app:Modal", "label": "About", "children": ["about"] },
+    { "id": "about", "kind": "app:Text", "text": "Small steps, every day." }
+  ]
+}

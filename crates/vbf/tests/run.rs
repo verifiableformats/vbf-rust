@@ -275,3 +275,20 @@ fn an_event_no_part_sends_is_an_error() {
         Err(RunError::NoPart("nothing".into()))
     );
 }
+
+#[test]
+fn opening_a_modal_changes_nothing() {
+    let mut session = session("app-parts.vbf.json");
+    let start = session.start().expect("starts");
+    let outcome = session
+        .event("more", &json!({}), &model(&start.messages))
+        .expect("runs");
+    assert!(!outcome.saved);
+    assert!(outcome.says.is_empty());
+    assert!(
+        outcome
+            .messages
+            .iter()
+            .all(|message| message.get("createSurface").is_none())
+    );
+}

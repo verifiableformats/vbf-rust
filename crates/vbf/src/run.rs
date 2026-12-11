@@ -395,6 +395,8 @@ impl Session {
                 let action = part.get("on").cloned().unwrap_or(Value::Null);
                 self.act(id, &action, None, outcome)?;
             }
+            // The renderer opens a modal; its button only says so.
+            ("app:Modal", None) => {}
             ("app:List" | "workspace:Table" | "workspace:Board" | "workspace:Calendar", None) => {
                 let Some(action) = part.get("on_select").cloned() else {
                     return Err(unsupported("a selection"));

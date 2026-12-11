@@ -164,7 +164,7 @@ pub(super) fn item(draw: &Draw<'_>, part: Part<'_>, id: &str) -> Result<Vec<Valu
         .ok_or_else(|| DrawError::NoItem(id.to_owned()))?;
 
     let base = format!("{}Item", component_id(menu));
-    let mut surface = Surface::default();
+    let mut surface = Surface::for_file(draw.file);
     let mut children = Vec::new();
     let mut add = |surface: &mut Surface, component: Value| {
         children.push(component["id"].clone());
