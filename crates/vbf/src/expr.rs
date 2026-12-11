@@ -3,8 +3,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use cel::common::types::{self, CelDouble, CelInt, CelUInt};
+use cel::common::value::CowVal;
 use cel::objects::{Key, Map as CelMap};
-use cel::{Context, Env, Program, RuntimeOptions, extensions};
+use cel::{Context, Env, ExecutionError, Program, RuntimeOptions, extensions};
 use serde_json::{Map, Value};
 
 /// The most iterations of comprehensions (`all`, `exists`, `map`, `filter`) one evaluation may perform: a count, not
@@ -26,9 +28,50 @@ static ENV: LazyLock<Arc<Env>> = LazyLock::new(|| {
     for add in libraries {
         add(&mut env).expect("a standard CEL extension registers");
     }
+    env.add_overload_with("sum", "sum_list", vec![types::LIST_TYPE], sum)
+        .expect("sum registers");
     env.set_options(RuntimeOptions::default().with_max_iterations(MAX_ITERATIONS));
     Arc::new(env)
 });
+
+/// `sum(list)`: the numbers of a list added up, an `int` while every one is whole, else a `double`; `0` for none.
+/// Standard CEL has no fold, and a cart's total is a sum.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the signature CEL calls an overload with"
+)]
+fn sum<'b, 'v>(args: Vec<CowVal<'b, 'v>>) -> Result<CowVal<'b, 'v>, ExecutionError> {
+    let fail = |why: &str| ExecutionError::function_error("sum", why);
+    let list = args.first().ok_or_else(|| fail("takes a list"))?;
+    let items = list.as_iterable().ok_or_else(|| fail("takes a list"))?;
+    let mut whole: i64 = 0;
+    let mut fraction: Option<f64> = None;
+    let mut iter = items.iter();
+    while let Some(item) = iter.next() {
+        if let Some(int) = item.downcast_ref::<CelInt>() {
+            whole = whole
+                .checked_add(*int.inner())
+                .ok_or_else(|| fail("the sum is too large"))?;
+        } else if let Some(uint) = item.downcast_ref::<CelUInt>() {
+            let int = i64::try_from(*uint.inner()).map_err(|_| fail("the sum is too large"))?;
+            whole = whole
+                .checked_add(int)
+                .ok_or_else(|| fail("the sum is too large"))?;
+        } else if let Some(double) = item.downcast_ref::<CelDouble>() {
+            fraction = Some(fraction.unwrap_or(0.0) + *double.inner());
+        } else {
+            return Err(fail("adds only numbers"));
+        }
+    }
+    Ok(match fraction {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a sum with a fraction is a double, as in CEL"
+        )]
+        Some(fraction) => CowVal::owned(CelDouble::from(fraction + whole as f64)),
+        None => CowVal::owned(CelInt::from(whole)),
+    })
+}
 
 /// The names an expression reads: `records` and `user` everywhere, and the names a part gives, such as `state`.
 #[derive(Debug, Clone, Default)]
@@ -164,6 +207,28 @@ mod tests {
         assert_eq!(
             scope.value(&json!({ "expr": "user == null" })),
             Ok(json!(true))
+        );
+    }
+
+    #[test]
+    fn sum_adds_the_numbers_of_a_list() {
+        let lines =
+            json!({ "Line": [{ "price": 2890, "quantity": 2 }, { "price": 1500, "quantity": 1 }] });
+        let scope = Scope::new(lines.as_object().unwrap(), None);
+        assert_eq!(
+            scope.value(&json!({ "expr": "sum(records.Line.map(l, l.price * l.quantity))" })),
+            Ok(json!(7280))
+        );
+        assert_eq!(scope.value(&json!({ "expr": "sum([])" })), Ok(json!(0)));
+        assert_eq!(
+            scope.value(&json!({ "expr": "sum([1.5, 2])" })),
+            Ok(json!(3.5))
+        );
+        assert!(scope.value(&json!({ "expr": "sum(['a'])" })).is_err());
+        assert!(
+            scope
+                .value(&json!({ "expr": "sum([9223372036854775807, 1])" }))
+                .is_err()
         );
     }
 
