@@ -610,3 +610,16 @@ fn a_screen_may_leave_its_title_out_and_a_search_box_its_label() {
                  "@metadata": { "extensions": { "vbf_label_hidden": true } } })
     );
 }
+
+#[test]
+fn a_button_stands_out_as_its_variant_says() {
+    let file = common::example("app-form.vbf.json");
+    let messages = a2ui::screen(&file, "edit", &english()).expect("draws");
+    assert_eq!(component(&messages, "p_edit_save")["variant"], "primary");
+    assert_eq!(component(&messages, "p_edit_back")["variant"], "borderless");
+    assert!(
+        component(&messages, "p_edit_remove")
+            .get("variant")
+            .is_none()
+    );
+}

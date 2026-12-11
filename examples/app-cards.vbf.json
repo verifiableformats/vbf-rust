@@ -57,7 +57,8 @@
       "id": "dish-add",
       "kind": "app:Button",
       "label": "Pick",
-      "on": { "set": "/picked", "to": { "expr": "item.id" } }
+      "on": { "set": "/picked", "to": { "expr": "item.id" } },
+      "variant": "primary"
     }
   ]
 }

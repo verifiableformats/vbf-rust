@@ -65,8 +65,17 @@ pub(super) fn action_button(
         cid,
         part.text("label").unwrap_or_default(),
         event(id, json!({})),
-        false,
+        part.text("variant") == Some("primary"),
     );
+    if part.text("variant") == Some("plain") {
+        if let Some(component) = surface
+            .components
+            .iter_mut()
+            .find(|component| component["id"] == cid)
+        {
+            component["variant"] = json!("borderless");
+        }
+    }
     if part.get("enabled").is_some() {
         surface.part_data(id, "enabled", json!(draw.holds(part, "enabled")?));
         let component = surface
