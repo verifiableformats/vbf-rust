@@ -303,7 +303,9 @@ impl Session {
     fn scope(&self) -> Result<Scope, RunError> {
         let frame = self.top()?;
         let state = a2ui::state(self.part(&frame.screen)?, Some(&frame.state));
-        Ok(Scope::new(&self.readable(), self.user.as_ref()).with("state", Value::Object(state)))
+        Ok(Scope::new(&self.readable(), self.user.as_ref())
+            .place(self.locale.clone())
+            .with("state", Value::Object(state)))
     }
 
     fn part(&self, id: &str) -> Result<Part<'_>, RunError> {

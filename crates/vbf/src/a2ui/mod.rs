@@ -196,6 +196,7 @@ pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surfac
         file,
         options,
         scope: Scope::new(&records(file, options), options.user.as_ref())
+            .place(options.locale.clone())
             .with("state", Value::Object(state.clone())),
         state,
         lenient: false,
@@ -292,7 +293,8 @@ pub fn item(
     let draw = Draw {
         file,
         options,
-        scope: Scope::new(&records(file, options), options.user.as_ref()),
+        scope: Scope::new(&records(file, options), options.user.as_ref())
+            .place(options.locale.clone()),
         state: Map::new(),
         lenient: false,
     };
