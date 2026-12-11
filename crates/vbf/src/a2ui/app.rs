@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use super::{
     Draw, DrawError, Surface, as_written, button, component_id, design, event, path, text,
 };
-use crate::file::Part;
+use crate::file::{File, Part};
 
 /// A text, as it is written or as its expression computes it.
 pub(super) fn text_part(
@@ -301,16 +301,10 @@ fn template_rows(
         drawn = draw
             .for_item(Some(shown.record))
             .child(&mut row, template)?;
-        let mut data = Map::new();
-        data.insert(
-            "id".into(),
-            shown.record.get("id").cloned().unwrap_or(Value::Null),
-        );
-        data.insert(
-            "parts".into(),
-            row.data.remove("parts").unwrap_or_else(|| json!({})),
-        );
-        shown.row = Value::Object(data);
+        let id = shown.record.get("id").cloned().unwrap_or(Value::Null);
+        let mut parts = row.data.remove("parts").unwrap_or_else(|| json!({}));
+        carry_row(draw.file, template, &id, &mut parts);
+        shown.row = json!({ "id": id, "parts": parts });
         components.get_or_insert(row.components);
     }
     let components = if let Some(components) = components {
@@ -335,6 +329,62 @@ fn template_rows(
         surface.add(component);
     }
     Ok(drawn)
+}
+
+/// Gives the one entry of each `show` list in a row what the parts inside it read: the row's record `id` and their
+/// own `parts`. A part shown on a condition repeats over that list, and A2UI reads the paths inside it from the entry,
+/// so without them a part inside would lose its row. Inner lists are filled first, so outer ones carry them.
+fn carry_row(file: &File, template: &str, id: &Value, parts: &mut Value) {
+    let Some(map) = parts.as_object() else {
+        return;
+    };
+    // Each part of the row with the parts that hold it, up to the template.
+    let holders: Vec<(String, Vec<String>)> = map
+        .keys()
+        .map(|part| {
+            let mut chain = vec![part.clone()];
+            let mut at = part.clone();
+            // A file the verifier accepted holds no loop of parts; the bound keeps a file it did not check from one.
+            for _ in 0..map.len() {
+                if at == template {
+                    break;
+                }
+                match file.holder(&at) {
+                    Some(holder) => at = holder.id().to_owned(),
+                    None => break,
+                }
+                chain.push(at.clone());
+            }
+            (part.clone(), chain)
+        })
+        .collect();
+    let mut shown: Vec<(usize, String)> = holders
+        .iter()
+        .filter(|(part, _)| {
+            map[part.as_str()]
+                .get("show")
+                .and_then(Value::as_array)
+                .is_some_and(|show| !show.is_empty())
+        })
+        .map(|(part, chain)| (chain.len(), part.clone()))
+        .collect();
+    // The deepest first, so an outer entry carries the inner entries already filled.
+    shown.sort_by_key(|(depth, _)| std::cmp::Reverse(*depth));
+    for (_, part) in shown {
+        let mut carried = Map::new();
+        for (other, chain) in &holders {
+            if chain.contains(&part) {
+                let mut data = parts[other.as_str()].clone();
+                if *other == part {
+                    if let Some(own) = data.as_object_mut() {
+                        own.remove("show");
+                    }
+                }
+                carried.insert(other.clone(), data);
+            }
+        }
+        parts[part.as_str()]["show"] = json!([{ "id": id, "parts": carried }]);
+    }
 }
 
 /// Makes the paths of a component that point at what its parts show point at the row it is repeated for.

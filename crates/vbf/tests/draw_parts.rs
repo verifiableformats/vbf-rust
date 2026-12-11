@@ -486,6 +486,53 @@ fn words_a_file_writes_are_shown_as_written_never_as_markdown() {
 }
 
 #[test]
+fn a_part_shown_on_a_condition_inside_a_template_still_reads_its_row() {
+    // The button sits in a column shown only for dear dishes. The column repeats over its `show` list, so A2UI reads
+    // the paths inside it from the one entry of that list: the entry carries the row's record and parts.
+    let mut value: Value =
+        serde_json::from_str(&common::example_text("app-cards.vbf.json")).expect("json");
+    let parts = value["parts"].as_array_mut().expect("parts");
+    let card = parts
+        .iter_mut()
+        .find(|part| part["id"] == "dish")
+        .expect("the card");
+    card["children"] = json!(["dish-name", "dish-price", "dish-actions"]);
+    parts.push(
+        json!({ "id": "dish-actions", "kind": "app:Column", "children": ["dish-add"],
+                       "visible": { "expr": "item.price > 2000" } }),
+    );
+    let file = vbf::File::from_value(value).expect("reads");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+
+    assert_eq!(
+        component(&messages, "p_dish_actions")["children"],
+        json!({ "path": "parts/dish-actions/show", "componentId": "p_dish_actionsShown" })
+    );
+    assert_eq!(
+        component(&messages, "p_dish_add")["action"],
+        json!({ "event": { "name": "dish-add", "context": { "record": { "@path": "id" } } } })
+    );
+    let rows = data(&messages)["parts"]["dishes"]["rows"]
+        .as_array()
+        .expect("rows")
+        .clone();
+    let shown = |row: &Value| row["parts"]["dish-actions"]["show"].clone();
+    // Risotto (d2) and Tart (d3) cost more than 20; Soup (d1) does not.
+    assert_eq!(rows[0]["id"], "d2");
+    assert_eq!(shown(&rows[0])[0]["id"], "d2");
+    assert_eq!(
+        shown(&rows[0])[0]["parts"]["dish-add"],
+        rows[0]["parts"]["dish-add"]
+    );
+    assert!(
+        shown(&rows[0])[0]["parts"].get("dish-name").is_none(),
+        "only the parts inside the column"
+    );
+    assert_eq!(rows[2]["id"], "d1");
+    assert_eq!(shown(&rows[2]), json!([]));
+}
+
+#[test]
 fn a_list_draws_each_record_with_its_template_filtered_and_sorted() {
     let file = common::example("app-cards.vbf.json");
     let messages = a2ui::screen(&file, "home", &english()).expect("draws");
