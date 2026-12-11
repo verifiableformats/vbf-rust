@@ -127,7 +127,8 @@ fn a_part_with_visible_shows_only_while_it_holds() {
     assert_eq!(
         component(&messages, "p_edit_photo"),
         &json!({ "id": "p_edit_photo", "component": "Column",
-                 "children": { "path": "/parts/edit-photo/show", "componentId": "p_edit_photoShown" } })
+                 "children": { "path": "/parts/edit-photo/show", "componentId": "p_edit_photoShown" },
+                 "@metadata": { "extensions": { "vbf_visible": true } } })
     );
     assert_eq!(
         component(&messages, "p_edit_photoShown"),
@@ -436,4 +437,50 @@ fn icons_dividers_sliders_media_and_modals() {
         component(&messages, "p_moreContent"),
         &json!({ "id": "p_moreContent", "component": "Column", "children": ["p_about"] })
     );
+}
+
+#[test]
+fn words_a_file_writes_are_shown_as_written_never_as_markdown() {
+    let file = vbf::File::from_value(json!({
+            "$schema": "vbf/0", "name": "Marks", "uses": ["app@0.1.0"],
+            "parts": [
+                { "id": "home", "kind": "app:Screen", "title": "#1 pick", "start": true,
+                  "children": ["plus", "first", "sale", "plain", "under"] },
+                { "id": "plus", "kind": "app:Button", "label": "+", "on": { "back": true } },
+                { "id": "first", "kind": "app:Text", "text": "1. Start here" },
+                { "id": "sale", "kind": "app:Text", "text": "*sale* <b>now</b>" },
+                { "id": "plain", "kind": "app:Text", "text": "Small steps, every day." },
+                { "id": "under", "kind": "app:Text", "value": { "expr": "'snake_case - [x]'" } }
+            ]
+    }))
+    .expect("reads");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert_eq!(component(&messages, "p_plusLabel")["text"], json!("\\+"));
+    assert_eq!(
+        component(&messages, "p_first")["text"],
+        json!("1\\. Start here")
+    );
+    assert_eq!(
+        component(&messages, "p_sale")["text"],
+        json!("\\*sale\\* \\<b\\>now\\</b\\>")
+    );
+    assert_eq!(
+        component(&messages, "p_plain")["text"],
+        json!("Small steps, every day.")
+    );
+    assert_eq!(
+        data(&messages)["parts"]["under"]["text"],
+        json!("snake\\_case - \\[x\\]")
+    );
+    let title = messages[1]["updateComponents"]["components"]
+        .as_array()
+        .expect("components")
+        .iter()
+        .find(|component| {
+            component["text"]
+                .as_str()
+                .is_some_and(|text| text.contains("pick"))
+        })
+        .expect("the title");
+    assert_eq!(title["text"], json!("# \\#1 pick"));
 }

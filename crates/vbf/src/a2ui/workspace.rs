@@ -12,7 +12,7 @@ use std::cmp::Ordering;
 use serde_json::{Value, json};
 
 use super::app::{record_words, words};
-use super::{Draw, DrawError, Surface, button, event, path, text};
+use super::{Draw, DrawError, Surface, as_written, button, event, path, text};
 use crate::file::Part;
 use crate::locale::{days_in_month, weekday, ymd};
 
@@ -25,7 +25,11 @@ pub(super) fn metric(
 ) -> Result<(), DrawError> {
     let id = part.id();
     let value = draw.value(part, part.get("value").unwrap_or(&Value::Null))?;
-    surface.part_data(id, "value", json!(format!("## {}", words(draw, &value))));
+    surface.part_data(
+        id,
+        "value",
+        json!(format!("## {}", as_written(&words(draw, &value)))),
+    );
     let body = format!("{cid}Body");
     let label = format!("{cid}Label");
     let number = format!("{cid}Value");
@@ -130,7 +134,7 @@ pub(super) fn table(
             .get("label")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let mut component = text(head_id, format!("**{label}**"));
+        let mut component = text(head_id, format!("**{}**", as_written(label)));
         component["weight"] = json!(1);
         surface.add(component);
     }

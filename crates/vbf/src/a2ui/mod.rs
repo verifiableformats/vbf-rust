@@ -203,7 +203,7 @@ pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surfac
     surface.add(json!({
         "id": title,
         "component": "Text",
-        "text": format!("# {}", part.text("title").unwrap_or(id)),
+        "text": format!("# {}", as_written(part.text("title").unwrap_or(id))),
     }));
     for child in part.texts("children") {
         children.push(Value::String(draw.child(&mut surface, child)?));
@@ -359,7 +359,8 @@ impl<'a> Draw<'a> {
             self.part(surface, part, &cid)?;
             return Ok(cid);
         }
-        // A part that may be hidden sits in a column repeated over a list of none or one, which basic A2UI can do.
+        // A part that may be hidden sits in a column repeated over a list of none or one, which basic A2UI can do. The
+        // column says so, so a renderer that reads it can lay the part out as if the column were not there.
         let shown = format!("{cid}Shown");
         let show = if self.holds(part, "visible")? {
             json!([{}])
@@ -371,6 +372,7 @@ impl<'a> Draw<'a> {
             "id": cid,
             "component": "Column",
             "children": { "path": format!("/parts/{id}/show"), "componentId": shown },
+            "@metadata": { "extensions": { "vbf_visible": true } },
         }));
         self.part(surface, part, &shown)?;
         Ok(cid)
@@ -522,6 +524,35 @@ fn text(id: &str, text: impl Into<Value>) -> Value {
     json!({ "id": id, "component": "Text", "text": text.into() })
 }
 
+/// Words as a file writes them, made safe from the Markdown a `Text` reads: what would start a heading, a list, a
+/// quote or a table, and what would mark emphasis, code, a link or HTML, is escaped, so the words show as written.
+pub(super) fn as_written(words: &str) -> String {
+    let mut out = String::with_capacity(words.len() + 8);
+    for (index, line) in words.split('\n').enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        let body = line.trim_start();
+        out.push_str(&line[..line.len() - body.len()]);
+        let digits = body.chars().take_while(char::is_ascii_digit).count();
+        for (at, c) in body.char_indices() {
+            let starts_block = at == 0 && matches!(c, '#' | '>' | '-' | '+' | '=' | '|');
+            let ends_number = digits > 0 && at == digits && matches!(c, '.' | ')');
+            if starts_block
+                || ends_number
+                || matches!(
+                    c,
+                    '\\' | '*' | '_' | '`' | '[' | ']' | '<' | '>' | '~' | '|' | '&'
+                )
+            {
+                out.push('\\');
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// A binding to a path of the data model.
 fn path(path: &str) -> Value {
     json!({ "@path": path })
@@ -543,5 +574,9 @@ fn button(surface: &mut Surface, id: &str, label: impl Into<Value>, action: Valu
         component["variant"] = json!("primary");
     }
     surface.add(component);
+    let label = match label.into() {
+        Value::String(words) => Value::String(as_written(&words)),
+        bound => bound,
+    };
     surface.add(text(&label_id, label));
 }

@@ -5,7 +5,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Draw, DrawError, Surface, button, design, event, path, text};
+use super::{Draw, DrawError, Surface, as_written, button, design, event, path, text};
 use crate::file::Part;
 
 /// A text, as it is written or as its expression computes it.
@@ -17,11 +17,11 @@ pub(super) fn text_part(
 ) -> Result<(), DrawError> {
     match part.get("value") {
         Some(value) => {
-            let words = words(draw, &draw.value(part, value)?);
+            let words = as_written(&words(draw, &draw.value(part, value)?));
             surface.part_data(part.id(), "text", json!(words));
             surface.add(text(cid, path(&format!("/parts/{}/text", part.id()))));
         }
-        None => surface.add(text(cid, part.text("text").unwrap_or_default())),
+        None => surface.add(text(cid, as_written(part.text("text").unwrap_or_default()))),
     }
     Ok(())
 }
@@ -119,7 +119,7 @@ pub(super) fn list(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>, cid: 
             for &field in &fields {
                 row.insert(
                     field.into(),
-                    Value::String(record_words(draw, source, record, field)),
+                    Value::String(as_written(&record_words(draw, source, record, field))),
                 );
             }
             Value::Object(row)
@@ -324,7 +324,11 @@ pub(super) fn field(
             "app:Choice" => chosen_labels(draw, part, &value),
             _ => words(draw, &value),
         };
-        surface.part_data(id, "words", json!(format!("**{label}**: {shown}")));
+        surface.part_data(
+            id,
+            "words",
+            json!(format!("**{}**: {}", as_written(label), as_written(&shown))),
+        );
         surface.add(text(&words_id, path(&format!("/parts/{id}/words"))));
     }
     Ok(())
