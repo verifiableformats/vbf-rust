@@ -166,7 +166,8 @@ pub(super) fn list(
         None => field_rows(draw, surface, part, &row, source, &records),
     };
     surface.part_data(id, "rows", rows);
-    surface.style(&rows_cid, design::styles(draw.file, part));
+    let styles = draw.styles(surface, part)?;
+    surface.style(&rows_cid, styles);
     Ok(())
 }
 

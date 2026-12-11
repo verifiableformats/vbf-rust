@@ -35,7 +35,15 @@
         "gap": 16
       }
     },
-    { "id": "dish", "kind": "app:Card", "children": ["dish-name", "dish-price", "dish-add"] },
+    {
+      "id": "dish",
+      "kind": "app:Card",
+      "children": ["dish-name", "dish-price", "dish-add"],
+      "style": [
+        { "padding": 16 },
+        { "when": { "expr": "state.picked == item.id" }, "style": { "outline": "2px solid currentColor" } }
+      ]
+    },
     { "id": "dish-name", "kind": "app:Text", "value": { "expr": "item.name" } },
     { "id": "dish-price", "kind": "app:Text", "value": { "expr": "string(double(item.price) / 100.0)" } },
     {

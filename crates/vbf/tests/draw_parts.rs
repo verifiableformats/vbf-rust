@@ -504,10 +504,8 @@ fn a_list_draws_each_record_with_its_template_filtered_and_sorted() {
         rows["@metadata"]["extensions"]["vbf_style"].is_array(),
         "the list itself carries the style"
     );
-    assert_eq!(
-        component(&messages, "p_dish"),
-        &json!({ "id": "p_dish", "component": "Card", "child": "p_dishBody" })
-    );
+    assert_eq!(component(&messages, "p_dish")["component"], "Card");
+    assert_eq!(component(&messages, "p_dish")["child"], "p_dishBody");
     assert_eq!(
         component(&messages, "p_dish_name"),
         &json!({ "id": "p_dish_name", "component": "Text", "text": { "@path": "parts/dish-name/text" } })
@@ -563,4 +561,30 @@ fn a_list_stops_at_its_limit() {
         .map(|row| row["id"].clone())
         .collect();
     assert_eq!(ids, vec![json!("d2"), json!("d1")]);
+}
+
+#[test]
+fn a_style_with_a_condition_holds_only_for_the_rows_where_it_is_true() {
+    let file = common::example("app-cards.vbf.json");
+    let picked = english().state(state(&json!({ "picked": "d3" })));
+    let messages = a2ui::screen(&file, "home", &picked).expect("draws");
+    assert_eq!(
+        component(&messages, "p_dish")["@metadata"]["extensions"]["vbf_style"],
+        json!([{ "padding": 16 },
+               { "when": { "@path": "parts/dish/when/0" }, "style": { "outline": "2px solid currentColor" } }])
+    );
+    let rows = data(&messages)["parts"]["dishes"]["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| (row["id"].clone(), row["parts"]["dish"]["when"].clone()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        rows,
+        vec![
+            (json!("d2"), json!([false])),
+            (json!("d3"), json!([true])),
+            (json!("d1"), json!([false]))
+        ]
+    );
 }

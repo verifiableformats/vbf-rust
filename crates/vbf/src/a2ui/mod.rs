@@ -31,7 +31,8 @@
 //!
 //! How a file looks travels in the extensions A2UI leaves to renderers, so a renderer that does not know them still
 //! draws every part: the surface's `metadata.extensions.vbf_design` holds the file's `app:Design`, and a component's
-//! `@metadata.extensions.vbf_style` the styles of the part it draws ([`design`]).
+//! `@metadata.extensions.vbf_style` the styles of the part it draws ([`design`]). A style that holds only while a
+//! condition is true carries `when`, a binding to whether it does, kept at `/parts/<part>/when/<n>`.
 
 mod app;
 mod design;
@@ -211,7 +212,8 @@ pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surfac
         children.push(Value::String(draw.child(&mut surface, child)?));
     }
     surface.add(json!({ "id": "root", "component": "Column", "children": children }));
-    surface.style("root", design::styles(file, part));
+    let styles = draw.styles(&mut surface, part)?;
+    surface.style("root", styles);
     surface
         .data
         .insert("state".into(), Value::Object(draw.state.clone()));
@@ -434,8 +436,37 @@ impl<'a> Draw<'a> {
                 });
             }
         }
-        surface.style(cid, design::styles(self.file, part));
+        let styles = self.styles(surface, part)?;
+        surface.style(cid, styles);
         Ok(())
+    }
+
+    /// The styles a part is drawn with ([`design::styles`]). A style that holds only `when` a condition is true points
+    /// at whether it is, at `/parts/<part>/when/<n>`, so the renderer applies it while the value is `true`.
+    fn styles(&self, surface: &mut Surface, part: Part<'_>) -> Result<Vec<Value>, DrawError> {
+        let mut styles = design::styles(self.file, part);
+        let mut holds = Vec::new();
+        for style in &mut styles {
+            let Some(when) = style.get("when") else {
+                continue;
+            };
+            let at = format!("/parts/{}/when/{}", part.id(), holds.len());
+            holds.push(Value::Bool(match self.value(part, when)? {
+                Value::Bool(holds) => holds,
+                Value::Null if self.lenient => false,
+                other => {
+                    return Err(DrawError::Expression {
+                        part: part.id().to_owned(),
+                        says: format!("{other} is not true or false"),
+                    });
+                }
+            }));
+            style["when"] = path(&at);
+        }
+        if !holds.is_empty() {
+            surface.part_data(part.id(), "when", Value::Array(holds));
+        }
+        Ok(styles)
     }
 }
 
