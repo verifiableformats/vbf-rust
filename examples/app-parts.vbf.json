@@ -9,7 +9,8 @@
       "title": "Player",
       "start": true,
       "state": { "volume": { "type": "number", "start": 5 } },
-      "children": ["star", "line", "volume", "clip", "song", "more"]
+      "children": ["star", "line", "volume", "clip", "song", "more"],
+      "hide_title": true
     },
     { "id": "star", "kind": "app:Icon", "name": "star", "label": "Favourite" },
     { "id": "line", "kind": "app:Divider" },

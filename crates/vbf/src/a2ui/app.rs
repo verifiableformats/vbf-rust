@@ -591,6 +591,13 @@ fn input(
             if let Some(variant) = variant {
                 component["variant"] = json!(variant);
             }
+            if let Some(placeholder) = part.text("placeholder") {
+                component["placeholder"] = json!(placeholder);
+            }
+            // The label stays for assistive technology; a renderer that reads the extension hides it from view.
+            if part.get("label_hidden") == Some(&Value::Bool(true)) {
+                component["@metadata"] = json!({ "extensions": { "vbf_label_hidden": true } });
+            }
             component
         }
         "app:CheckBox" => {

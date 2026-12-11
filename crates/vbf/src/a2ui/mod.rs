@@ -201,13 +201,16 @@ pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surfac
         lenient: false,
     };
     let mut surface = Surface::for_file(file);
-    let title = format!("{}Title", component_id(id));
-    let mut children = vec![Value::String(title.clone())];
-    surface.add(json!({
-        "id": title,
-        "component": "Text",
-        "text": format!("# {}", as_written(part.text("title").unwrap_or(id))),
-    }));
+    let mut children = Vec::new();
+    if part.get("hide_title") != Some(&Value::Bool(true)) {
+        let title = format!("{}Title", component_id(id));
+        children.push(Value::String(title.clone()));
+        surface.add(json!({
+            "id": title,
+            "component": "Text",
+            "text": format!("# {}", as_written(part.text("title").unwrap_or(id))),
+        }));
+    }
     for child in part.texts("children") {
         children.push(Value::String(draw.child(&mut surface, child)?));
     }
@@ -505,9 +508,8 @@ impl Surface {
             .iter_mut()
             .find(|component| component["id"] == cid)
         {
-            let mut extensions = Map::new();
-            extensions.insert("vbf_style".to_owned(), Value::Array(styles));
-            component["@metadata"] = json!({ "extensions": extensions });
+            // Other extensions of the component, such as a hidden label, stay.
+            component["@metadata"]["extensions"]["vbf_style"] = Value::Array(styles);
         }
     }
 

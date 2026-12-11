@@ -588,3 +588,25 @@ fn a_style_with_a_condition_holds_only_for_the_rows_where_it_is_true() {
         ]
     );
 }
+
+#[test]
+fn a_screen_may_leave_its_title_out_and_a_search_box_its_label() {
+    let file = common::example("app-parts.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    let root = component(&messages, "root");
+    assert!(
+        !root["children"]
+            .as_array()
+            .expect("children")
+            .contains(&json!("p_homeTitle"))
+    );
+
+    let file = common::example("app-cards.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert_eq!(
+        component(&messages, "p_search"),
+        &json!({ "id": "p_search", "component": "TextField", "label": "Search", "placeholder": "Search the menu",
+                 "value": { "@path": "/state/search" },
+                 "@metadata": { "extensions": { "vbf_label_hidden": true } } })
+    );
+}

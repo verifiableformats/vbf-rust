@@ -19,7 +19,14 @@
       "state": { "search": { "type": "string" }, "picked": { "type": "string" } },
       "children": ["search", "dishes"]
     },
-    { "id": "search", "kind": "app:TextField", "label": "Search", "bind": "/search" },
+    {
+      "id": "search",
+      "kind": "app:TextField",
+      "label": "Search",
+      "bind": "/search",
+      "placeholder": "Search the menu",
+      "label_hidden": true
+    },
     {
       "id": "dishes",
       "kind": "app:List",
