@@ -4,8 +4,12 @@
 //! Every value crosses as JSON text, so the page needs no bindings but `JSON.parse` and `JSON.stringify`. An outcome
 //! is an object with `messages` (A2UI messages), `open` (an address to open, or `null`), `says` (sentences for the
 //! person) and `saved` (whether the records changed, so the page keeps them).
+//!
+//! [`design_sheet`] and [`style_classes`] give the page the CSS of a design and of a part's styles, the same that
+//! [`vbf::css`] writes for a published site, so a file looks alike as an app and as a site.
 
 use serde_json::{Map, Value, json};
+use vbf::css;
 use vbf::run::{Outcome, Session};
 use vbf::{File, Language, Locale};
 use wasm_bindgen::prelude::*;
@@ -111,4 +115,59 @@ fn outcome_json(outcome: &Outcome) -> String {
     value.insert("says".into(), json!(outcome.says));
     value.insert("saved".into(), json!(outcome.saved));
     Value::Object(value).to_string()
+}
+
+/// The sheet of a design, given as JSON (`null` for none), with `scope` the selector of the element a file is drawn
+/// in: JSON with `css`, its rules, and `links`, the font stylesheets to link.
+///
+/// # Errors
+///
+/// When the design is not JSON.
+pub fn css_of_design(design: &str, scope: &str) -> Result<String, serde_json::Error> {
+    let design: Value = serde_json::from_str(design)?;
+    let sheet = css::design_sheet(Some(&design).filter(|design| !design.is_null()), scope);
+    Ok(json!({ "css": sheet.css, "links": sheet.links }).to_string())
+}
+
+/// The classes of a part's styles, given as a JSON list, with the design they name (`null` for none): JSON with
+/// `classes`, `css`, the rules of the part's own declarations, and `conditions`, each a `path` and the class `name`
+/// the part has while the value at that path is true.
+///
+/// # Errors
+///
+/// When the styles are not a JSON list, or the design is not JSON.
+pub fn css_of_styles(styles: &str, scope: &str, design: &str) -> Result<String, serde_json::Error> {
+    let styles: Vec<Value> = serde_json::from_str(styles)?;
+    let design: Value = serde_json::from_str(design)?;
+    let drawn = css::style_classes(
+        &styles,
+        scope,
+        Some(&design).filter(|design| !design.is_null()),
+    );
+    let conditions: Vec<Value> = drawn
+        .conditions
+        .into_iter()
+        .map(|condition| json!({ "path": condition.path, "name": condition.name }))
+        .collect();
+    Ok(json!({ "classes": drawn.classes, "css": drawn.css, "conditions": conditions }).to_string())
+}
+
+/// [`css_of_design`], for the page.
+///
+/// # Errors
+///
+/// When the design is not JSON.
+#[wasm_bindgen(js_name = designSheet)]
+pub fn design_sheet(design: &str, scope: &str) -> Result<String, JsError> {
+    Ok(css_of_design(design, scope)?)
+}
+
+/// [`css_of_styles`], for the page.
+///
+/// # Errors
+///
+/// When the styles or the design are not JSON.
+#[wasm_bindgen(js_name = styleClasses)]
+pub fn style_classes(styles: &str, scope: &str, design: &str) -> Result<String, JsError> {
+    Ok(css_of_styles(styles, scope, design)?)
 }
