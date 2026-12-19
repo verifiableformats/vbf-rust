@@ -284,7 +284,7 @@ fn opening_a_modal_changes_nothing() {
         .event("more", &json!({}), &model(&start.messages))
         .expect("runs");
     assert!(!outcome.saved);
-    assert!(outcome.says.is_empty());
+    assert_eq!(outcome.says, Vec::<String>::new());
     assert!(
         outcome
             .messages
@@ -337,7 +337,7 @@ fn remove_with_where_removes_every_record_that_matches() {
     let outcome = session
         .event("clear", &json!({}), &model(&outcome.messages))
         .expect("runs");
-    assert!(outcome.says.is_empty());
+    assert_eq!(outcome.says, Vec::<String>::new());
 }
 
 #[test]
