@@ -92,6 +92,9 @@ for (name, text) in &output.files { /* index.html, about/index.html, site.css, r
 for name in &output.assets { /* images the pages show, to copy beside them */ }
 ```
 
+The pages are in the language the design says its words are written in, with its currency; the locale of the options
+is used where the design says nothing.
+
 `Flavor::Preview` marks each element with the part it comes from and asks search engines not to index the pages, for
 an editor that shows the site while it is made; `html::publish_page` writes one page of it.
 

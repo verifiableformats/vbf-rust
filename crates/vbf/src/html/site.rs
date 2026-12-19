@@ -11,7 +11,7 @@ use crate::a2ui::design;
 use crate::css::{design_sheet, style_classes};
 use crate::expr::Scope;
 use crate::file::{File, Part};
-use crate::locale::Locale;
+use crate::locale::{Language, Locale};
 
 /// The default look: what a site that says nothing of its own looks like.
 const BASE: &str = include_str!("base.css");
@@ -21,10 +21,27 @@ const SCOPE: &str = ":root";
 const PAGE_TRANSITION: &str =
     "@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}";
 
+/// The place a site's words are written for and the tag of their language: what the design says, else the options'.
+/// A language the words of the format do not know still names the pages; money and dates then follow the options.
+fn written_in(file: &File, options: &Locale) -> (Locale, String) {
+    let design = file.parts().find(|part| part.kind() == "app:Design");
+    let tag = design.and_then(|design| design.text("language"));
+    let language = tag
+        .and_then(|tag| tag.parse::<Language>().ok())
+        .unwrap_or(options.language());
+    let currency = design
+        .and_then(|design| design.text("currency"))
+        .unwrap_or(options.currency());
+    let lang = tag.unwrap_or(language.tag()).to_owned();
+    (Locale::new(language, currency), lang)
+}
+
 /// A site being published.
 pub(super) struct Site<'f> {
     pub file: &'f File,
     pub place: Locale,
+    /// The BCP 47 tag of the language the pages are written in.
+    pub lang: String,
     /// The https address, without a closing `/`.
     pub address: Option<String>,
     /// The path the site is served under, starting and ending with `/`.
@@ -58,7 +75,8 @@ impl<'f> Site<'f> {
                 .ok_or_else(|| PublishError::Address(screen.id().to_owned()))?;
             paths.insert(screen.id(), path);
         }
-        let scope = Scope::new(&Map::new(), None).place(options.place.clone());
+        let (place, lang) = written_in(file, &options.place);
+        let scope = Scope::new(&Map::new(), None).place(place.clone());
         let design_value = design::design(file);
         let sheet = design_sheet(design_value.as_ref(), SCOPE);
         let mut css = String::from(BASE);
@@ -83,7 +101,8 @@ impl<'f> Site<'f> {
         css.push('\n');
         Ok(Self {
             file,
-            place: options.place.clone(),
+            place,
+            lang,
             address,
             root,
             flavor: options.flavor,

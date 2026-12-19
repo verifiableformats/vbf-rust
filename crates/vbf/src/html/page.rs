@@ -26,7 +26,7 @@ pub(super) fn page(
     let head = head(site, screen, path, &place, writer.icon_font, assets);
     let html = format!(
         "<!doctype html>\n<html lang=\"{}\">\n<head>\n{head}</head>\n<body>\n{body}</body>\n</html>\n",
-        site.place.language().tag()
+        escape(&site.lang)
     );
     Ok((Place::file_name(path), html))
 }

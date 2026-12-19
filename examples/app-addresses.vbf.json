@@ -6,6 +6,8 @@
     {
       "id": "design",
       "kind": "app:Design",
+      "language": "pt-BR",
+      "currency": "BRL",
       "icon": "images/icon.png",
       "app": { "fontFamily": "system-ui, sans-serif" },
       "keyframes": { "rise": { "from": { "opacity": 0, "translate": "0 16px" }, "to": { "opacity": 1 } } }

@@ -277,9 +277,10 @@ fn the_stylesheet_holds_the_default_look_the_design_and_every_part_once() {
     let css = page(&output, "site.css");
     for expected in [
         ":where(:root){",
-        ":root{--ink:#2b1d14;--paper:#fbf7f2;--accent:#a4502a}",
+        ":root{--ink:#2b1d14;--paper:#fbf7f2;--accent:#a4502a;--vbf-surface:#fffdfa;--vbf-accent:var(--accent);--vbf-font:Fraunces, Georgia, serif}",
+        "@media (prefers-color-scheme: dark){:root{--ink:#f3e9df;--paper:#16100c;--accent:#e9a27a;--vbf-surface:#231912}}",
         ":root .vbf-s-headline{font-size:48px;font-weight:700;line-height:1.05}",
-        "@media (prefers-reduced-motion: no-preference){@supports (animation-timeline: view()){:root .vbf-s-rise{animation:rise linear;animation-timeline:view();animation-range:entry 0% cover 30%;animation-fill-mode:backwards}}}",
+        "@media (prefers-reduced-motion: no-preference){@supports (animation-timeline: view()){:root .vbf-s-rise{animation:rise linear;animation-timeline:view();animation-range:entry 0% entry 100%;animation-fill-mode:backwards}}}",
         ":root .vbf-s-link:hover,:root .vbf-s-link:focus-visible,:root .vbf-s-link:has(:focus-visible){color:var(--ink)}",
         "@keyframes rise{",
         "@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}",
@@ -369,4 +370,30 @@ fn the_smallest_site_is_one_page() {
     assert_eq!(paths, ["index.html", "robots.txt", "site.css"]);
     assert_eq!(output.assets, Vec::<String>::new());
     assert!(page(&output, "index.html").contains("Hello, world."));
+}
+
+#[test]
+fn the_language_and_currency_the_design_says_win_over_the_options() {
+    let design = at("design");
+    let file = edited(&json!([
+        { "op": "add", "path": format!("/parts/{design}/language"), "value": "pt-BR" },
+        { "op": "add", "path": format!("/parts/{design}/currency"), "value": "BRL" }
+    ]));
+    let output = publish(&file, &Options::new(Locale::new(Language::English, "USD")))
+        .expect("the site publishes");
+    let home = page(&output, "index.html");
+    assert!(home.contains("<html lang=\"pt-BR\">"), "{home}");
+    assert!(home.contains("R$ 49,90"), "{home}");
+}
+
+#[test]
+fn a_language_the_words_do_not_know_still_names_the_pages() {
+    let design = at("design");
+    let file = edited(&json!([
+        { "op": "add", "path": format!("/parts/{design}/language"), "value": "es" }
+    ]));
+    let output = publish(&file, &Options::new(place())).expect("the site publishes");
+    let home = page(&output, "index.html");
+    assert!(home.contains("<html lang=\"es\">"), "{home}");
+    assert!(home.contains("R$ 49,90"), "{home}");
 }

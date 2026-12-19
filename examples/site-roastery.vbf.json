@@ -10,12 +10,20 @@
       "variables": {
         "--ink": "#2b1d14",
         "--paper": "#fbf7f2",
-        "--accent": "#a4502a"
+        "--accent": "#a4502a",
+        "--vbf-surface": "#fffdfa",
+        "--vbf-accent": "var(--accent)",
+        "--vbf-font": "Fraunces, Georgia, serif",
+        "@media (prefers-color-scheme: dark)": {
+          "--ink": "#f3e9df",
+          "--paper": "#16100c",
+          "--accent": "#e9a27a",
+          "--vbf-surface": "#231912"
+        }
       },
       "app": {
         "backgroundColor": "var(--paper)",
-        "color": "var(--ink)",
-        "fontFamily": "Fraunces, Georgia, serif"
+        "color": "var(--ink)"
       },
       "styles": {
         "headline": {
@@ -32,7 +40,7 @@
         "rise": {
           "animation": "rise linear",
           "animationTimeline": "view()",
-          "animationRange": "entry 0% cover 30%"
+          "animationRange": "entry 0% entry 100%"
         },
         "link": {
           "color": "var(--accent)",
