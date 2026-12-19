@@ -35,7 +35,7 @@
 //! condition is true carries `when`, a binding to whether it does, kept at `/parts/<part>/when/<n>`.
 
 mod app;
-mod design;
+pub(crate) mod design;
 mod food;
 mod workspace;
 

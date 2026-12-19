@@ -1,0 +1,197 @@
+{
+  "$schema": "vbf/0",
+  "name": "Grão Fino",
+  "uses": ["app@0.1.0", "site@0.1.0"],
+  "parts": [
+    {
+      "id": "design",
+      "kind": "app:Design",
+      "icon": "images/icon.png",
+      "variables": {
+        "--ink": "#2b1d14",
+        "--paper": "#fbf7f2",
+        "--accent": "#a4502a"
+      },
+      "app": {
+        "backgroundColor": "var(--paper)",
+        "color": "var(--ink)",
+        "fontFamily": "Fraunces, Georgia, serif"
+      },
+      "styles": {
+        "headline": {
+          "fontSize": 48,
+          "fontWeight": 700,
+          "lineHeight": 1.05
+        },
+        "hero": {
+          "display": "grid",
+          "gap": 16,
+          "padding": "64px 24px",
+          "textAlign": "center"
+        },
+        "rise": {
+          "animation": "rise linear",
+          "animationTimeline": "view()",
+          "animationRange": "entry 0% cover 30%"
+        },
+        "link": {
+          "color": "var(--accent)",
+          "transition": "color 150ms ease",
+          ":hover": {
+            "color": "var(--ink)"
+          }
+        }
+      },
+      "keyframes": {
+        "rise": {
+          "from": {
+            "opacity": 0,
+            "transform": "translateY(24px)"
+          },
+          "to": {
+            "opacity": 1
+          }
+        }
+      },
+      "fonts": [
+        {
+          "family": "Fraunces",
+          "src": "https://fonts.googleapis.com/css2?family=Fraunces:wght@400;700&display=swap"
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Grão Fino",
+      "path": "/",
+      "description": "Small-batch coffee from Minas Gerais, roasted every Tuesday.",
+      "image": "images/bags.jpg",
+      "start": true,
+      "hide_title": true,
+      "children": ["hero", "beans", "to-about", "soon"]
+    },
+    {
+      "id": "hero",
+      "kind": "app:Column",
+      "children": ["headline", "bags"],
+      "style": "hero"
+    },
+    {
+      "id": "headline",
+      "kind": "app:Text",
+      "text": "Coffee roasted every Tuesday",
+      "style": "headline"
+    },
+    {
+      "id": "bags",
+      "kind": "app:Image",
+      "src": {
+        "expr": "'images/bags.jpg'"
+      },
+      "alt": "Three bags of coffee on a wooden table"
+    },
+    {
+      "id": "beans",
+      "kind": "app:Card",
+      "children": ["beans-name", "beans-price"],
+      "style": [
+        "rise",
+        {
+          "padding": 24
+        }
+      ]
+    },
+    {
+      "id": "beans-name",
+      "kind": "app:Text",
+      "text": "Cerrado, 250 g"
+    },
+    {
+      "id": "beans-price",
+      "kind": "app:Text",
+      "value": {
+        "expr": "money(4990)"
+      }
+    },
+    {
+      "id": "to-about",
+      "kind": "app:Button",
+      "label": "Our roastery",
+      "variant": "plain",
+      "on": {
+        "go": "about"
+      }
+    },
+    {
+      "id": "about",
+      "kind": "app:Screen",
+      "title": "Our roastery",
+      "path": "/about",
+      "description": "Two people and one roaster in Belo Horizonte.",
+      "children": ["story", "leaf", "map", "to-home"]
+    },
+    {
+      "id": "story",
+      "kind": "app:Text",
+      "text": "Two people and one roaster.\nWe roast what we drink."
+    },
+    {
+      "id": "map",
+      "kind": "app:Button",
+      "label": "Find us",
+      "icon": "locationOn",
+      "on": {
+        "open": {
+          "expr": "'https://www.openstreetmap.org/'"
+        }
+      },
+      "style": "link"
+    },
+    {
+      "id": "to-home",
+      "kind": "app:Button",
+      "label": "Back home",
+      "on": {
+        "go": "home"
+      },
+      "style": "link"
+    },
+    {
+      "id": "missing",
+      "kind": "app:Screen",
+      "title": "Page not found",
+      "path": "/404",
+      "children": ["lost", "lost-home"]
+    },
+    {
+      "id": "lost",
+      "kind": "app:Text",
+      "text": "This page does not exist."
+    },
+    {
+      "id": "lost-home",
+      "kind": "app:Button",
+      "label": "Go to the home page",
+      "on": {
+        "go": "home"
+      }
+    },
+    {
+      "id": "soon",
+      "kind": "app:Text",
+      "text": "A new roast is coming.",
+      "visible": {
+        "expr": "1 > 2"
+      }
+    },
+    {
+      "id": "leaf",
+      "kind": "app:Icon",
+      "name": {
+        "path": "M12 2C7 7 5 11 5 14a7 7 0 0 0 14 0c0-3-2-7-7-12z"
+      },
+      "label": "A coffee leaf"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ pub mod css;
 mod edit;
 mod expr;
 mod file;
+pub mod html;
 mod locale;
 pub mod run;
 mod words;
