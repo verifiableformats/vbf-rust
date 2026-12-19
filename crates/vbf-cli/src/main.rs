@@ -64,8 +64,12 @@ enum Command {
         file: PathBuf,
         /// The folder to write the site in. It must be new or empty.
         out: PathBuf,
-        #[command(flatten)]
-        place: Place,
+        /// The language, en or pt-BR, when the design does not say the language of the words.
+        #[arg(long, default_value = "en")]
+        lang: Language,
+        /// The ISO 4217 code of the currency prices are in, when the design does not say it.
+        #[arg(long)]
+        currency: Option<String>,
         /// The https address the site is served at, for canonical links, the sitemap and previews in other apps.
         #[arg(long)]
         address: Option<String>,
@@ -108,7 +112,8 @@ fn read(file: &Path) -> Result<File, ExitCode> {
 
 /// The options of a publish, from the command's flags.
 struct Publish {
-    place: Place,
+    lang: Language,
+    currency: Option<String>,
     address: Option<String>,
     root: Option<String>,
     preview: bool,
@@ -122,7 +127,17 @@ fn publish(file: &Path, out: &Path, flags: Publish) -> Result<(), ExitCode> {
     }
     let beside = file.parent().unwrap_or_else(|| Path::new("."));
     let reader = |name: &str| fs::read(beside.join(name)).ok();
-    let mut options = html::Options::new(Locale::new(flags.place.lang, &flags.place.currency))
+    let said = read_file
+        .parts()
+        .find(|part| part.kind() == "app:Design")
+        .and_then(|design| design.text("currency"));
+    let Some(currency) = flags.currency.as_deref().or(said) else {
+        return Err(fail(
+            file,
+            "say the currency of its prices with --currency, or in the design's currency",
+        ));
+    };
+    let mut options = html::Options::new(Locale::new(flags.lang, currency))
         .reader(&reader)
         .flavor(if flags.preview {
             Flavor::Preview
@@ -208,7 +223,8 @@ fn run(command: Command) -> Result<(), ExitCode> {
         Command::Publish {
             file,
             out,
-            place,
+            lang,
+            currency,
             address,
             root,
             preview,
@@ -216,7 +232,8 @@ fn run(command: Command) -> Result<(), ExitCode> {
             &file,
             &out,
             Publish {
-                place,
+                lang,
+                currency,
                 address,
                 root,
                 preview,

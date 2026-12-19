@@ -292,3 +292,29 @@ fn publish_refuses_an_address_that_is_not_https() {
     assert!(!output.status.success());
     assert!(stderr(&output).contains("https"), "{}", stderr(&output));
 }
+
+#[test]
+fn publish_takes_the_currency_from_the_design_or_asks_for_it() {
+    let folder = scratch("currency");
+    let file = roastery(&folder);
+    let out = folder.join("public");
+    let asked = vbf(&["publish", file.to_str().unwrap(), out.to_str().unwrap()]);
+    assert!(!asked.status.success());
+    assert!(stderr(&asked).contains("--currency"), "{}", stderr(&asked));
+
+    let mut site: Value = serde_json::from_str(&text(&file)).unwrap();
+    let design = site["parts"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|part| part["kind"] == "app:Design")
+        .unwrap();
+    design["currency"] = "BRL".into();
+    design["language"] = "pt-BR".into();
+    fs::write(&file, site.to_string()).unwrap();
+    let output = vbf(&["publish", file.to_str().unwrap(), out.to_str().unwrap()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let home = text(&out.join("index.html"));
+    assert!(home.contains("<html lang=\"pt-BR\">"), "{home}");
+    assert!(home.contains("R$ 49,90"), "{home}");
+}
