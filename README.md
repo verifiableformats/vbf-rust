@@ -40,6 +40,10 @@ the runtime finds the action in the file; the events are listed in the documenta
 looks, in CSS, travels in A2UI extensions: the surface's `vbf_design` holds the design and each component's `vbf_style`
 the styles of its part, so a renderer that does not know them still draws every part.
 
+The `css` module writes those styles as CSS: the sheet of a design and the classes of each part's styles. Every rule
+that moves something plays only for people who have not asked for less motion, and an effect that follows scrolling
+plays only where the browser can.
+
 ## Running a file
 
 A session runs a file for one person: it draws the screen that opens first, runs the actions of the parts people
