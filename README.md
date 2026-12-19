@@ -36,7 +36,9 @@ let cheaper = file.edit(&serde_json::json!([
 An edit applies whole or not at all, and never changes the file it is made on.
 
 Each screen is one A2UI surface on the basic catalog. Pressing something sends an A2UI event named after the part, so
-the runtime finds the action in the file; the events are listed in the documentation of the `a2ui` module.
+the runtime finds the action in the file; the events are listed in the documentation of the `a2ui` module. How the file
+looks, in CSS, travels in A2UI extensions: the surface's `vbf_design` holds the design and each component's `vbf_style`
+the styles of its part, so a renderer that does not know them still draws every part.
 
 ## Running a file
 

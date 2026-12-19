@@ -55,7 +55,8 @@
           { "save": "Table", "values": { "label": { "expr": "state.label" } } },
           { "set": "/label", "to": { "expr": "''" } }
         ]
-      }
+      },
+      "variant": "primary"
     },
     {
       "id": "edit",
@@ -107,7 +108,8 @@
           },
           { "back": true }
         ]
-      }
+      },
+      "variant": "primary"
     },
     {
       "id": "edit-remove",
@@ -115,6 +117,6 @@
       "label": "Remove",
       "on": { "do": [{ "remove": "Table", "record": { "expr": "state.table" } }, { "back": true }] }
     },
-    { "id": "edit-back", "kind": "app:Button", "label": "Back", "on": { "back": true } }
+    { "id": "edit-back", "kind": "app:Button", "label": "Back", "on": { "back": true }, "variant": "plain" }
   ]
 }

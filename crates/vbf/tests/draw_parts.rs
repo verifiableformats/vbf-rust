@@ -127,7 +127,8 @@ fn a_part_with_visible_shows_only_while_it_holds() {
     assert_eq!(
         component(&messages, "p_edit_photo"),
         &json!({ "id": "p_edit_photo", "component": "Column",
-                 "children": { "path": "/parts/edit-photo/show", "componentId": "p_edit_photoShown" } })
+                 "children": { "path": "/parts/edit-photo/show", "componentId": "p_edit_photoShown" },
+                 "@metadata": { "extensions": { "vbf_visible": true } } })
     );
     assert_eq!(
         component(&messages, "p_edit_photoShown"),
@@ -176,7 +177,10 @@ fn a_metric_shows_its_value() {
     let messages = a2ui::screen(&file, "home", &english()).expect("draws");
     assert_eq!(
         component(&messages, "p_open"),
-        &json!({ "id": "p_open", "component": "Card", "child": "p_openBody" })
+        &json!({ "id": "p_open", "component": "Card", "child": "p_openBody",
+                 "@metadata": { "extensions": { "vbf_style": [
+                     { "padding": 16, "borderRadius": 16, "backgroundColor": "#eef6f1" }
+                 ] } } })
     );
     assert_eq!(
         component(&messages, "p_openValue"),
@@ -336,4 +340,378 @@ fn a_list_shows_linked_records_by_name_and_values_by_label() {
     );
     assert_eq!(rows[1]["shelf"], "");
     assert_eq!(rows[1]["status"], "To read");
+}
+
+fn styles(component: &Value) -> &Value {
+    &component["@metadata"]["extensions"]["vbf_style"]
+}
+
+#[test]
+fn the_surface_carries_the_design_and_each_part_its_styles() {
+    let file = common::example("app-styled.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    let design = &messages[0]["createSurface"]["metadata"]["extensions"]["vbf_design"];
+    assert_eq!(design["variables"]["--leaf"], json!("#0b5d3b"));
+    assert_eq!(
+        design["variables"]["@media (prefers-color-scheme: dark)"]["--leaf"],
+        json!("#5fd39a")
+    );
+    assert_eq!(design["app"]["backgroundColor"], json!("var(--ground)"));
+    assert_eq!(design["styles"]["title"]["fontSize"], json!(40));
+    assert_eq!(design["styles"]["app:Button"]["borderRadius"], json!(999));
+    assert_eq!(design["keyframes"]["rise"]["to"], json!({ "opacity": 1 }));
+    assert_eq!(design["fonts"][0]["family"], json!("Fraunces"));
+    assert!(
+        design.get("kinds").is_none(),
+        "the kinds' styles are named styles"
+    );
+
+    assert_eq!(styles(component(&messages, "p_heading")), &json!(["title"]));
+    assert_eq!(
+        styles(component(&messages, "p_walk")),
+        &json!(["habit", { "gap": 16 }])
+    );
+    assert_eq!(
+        styles(component(&messages, "p_walk_icon")),
+        &json!([{ "color": "var(--leaf)" }])
+    );
+    assert_eq!(
+        styles(component(&messages, "p_moreTrigger")),
+        &json!(["app:Button"])
+    );
+    assert!(
+        component(&messages, "p_walk_text")
+            .get("@metadata")
+            .is_none(),
+        "a part without a style carries none"
+    );
+}
+
+#[test]
+fn a_file_without_a_design_draws_without_one() {
+    let file = common::example("app-smallest.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert!(messages[0]["createSurface"].get("metadata").is_none());
+}
+
+#[test]
+fn icons_dividers_sliders_media_and_modals() {
+    let file = common::example("app-parts.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert_eq!(
+        component(&messages, "p_star"),
+        &json!({ "id": "p_star", "component": "Icon", "name": "star",
+                 "@accessibility": { "label": "Favourite" } })
+    );
+    assert_eq!(
+        component(&messages, "p_line"),
+        &json!({ "id": "p_line", "component": "Divider", "axis": "horizontal" })
+    );
+    assert_eq!(
+        component(&messages, "p_volume"),
+        &json!({ "id": "p_volume", "component": "Slider", "label": "Volume", "min": 0, "max": 10, "steps": 10,
+                 "value": { "@path": "/state/volume" } })
+    );
+    assert_eq!(
+        component(&messages, "p_clip"),
+        &json!({ "id": "p_clip", "component": "Video", "url": { "@path": "/parts/clip/url" } })
+    );
+    assert_eq!(
+        component(&messages, "p_song"),
+        &json!({ "id": "p_song", "component": "AudioPlayer", "url": { "@path": "/parts/song/url" },
+                 "description": "A song" })
+    );
+    assert_eq!(
+        data(&messages)["parts"]["clip"]["url"],
+        json!("https://example.com/clip.mp4")
+    );
+    assert_eq!(
+        component(&messages, "p_more"),
+        &json!({ "id": "p_more", "component": "Modal", "trigger": "p_moreTrigger", "content": "p_moreContent" })
+    );
+    assert_eq!(
+        component(&messages, "p_moreTrigger")["component"],
+        json!("Button")
+    );
+    assert_eq!(
+        component(&messages, "p_moreContent"),
+        &json!({ "id": "p_moreContent", "component": "Column", "children": ["p_about"] })
+    );
+}
+
+#[test]
+fn words_a_file_writes_are_shown_as_written_never_as_markdown() {
+    let file = vbf::File::from_value(json!({
+            "$schema": "vbf/0", "name": "Marks", "uses": ["app@0.1.0"],
+            "parts": [
+                { "id": "home", "kind": "app:Screen", "title": "#1 pick", "start": true,
+                  "children": ["plus", "first", "sale", "plain", "under"] },
+                { "id": "plus", "kind": "app:Button", "label": "+", "on": { "back": true } },
+                { "id": "first", "kind": "app:Text", "text": "1. Start here" },
+                { "id": "sale", "kind": "app:Text", "text": "*sale* <b>now</b>" },
+                { "id": "plain", "kind": "app:Text", "text": "Small steps, every day." },
+                { "id": "under", "kind": "app:Text", "value": { "expr": "'snake_case - [x]'" } }
+            ]
+    }))
+    .expect("reads");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert_eq!(component(&messages, "p_plusLabel")["text"], json!("\\+"));
+    assert_eq!(
+        component(&messages, "p_first")["text"],
+        json!("1\\. Start here")
+    );
+    assert_eq!(
+        component(&messages, "p_sale")["text"],
+        json!("\\*sale\\* \\<b\\>now\\</b\\>")
+    );
+    assert_eq!(
+        component(&messages, "p_plain")["text"],
+        json!("Small steps, every day.")
+    );
+    assert_eq!(
+        data(&messages)["parts"]["under"]["text"],
+        json!("snake\\_case - \\[x\\]")
+    );
+    let title = messages[1]["updateComponents"]["components"]
+        .as_array()
+        .expect("components")
+        .iter()
+        .find(|component| {
+            component["text"]
+                .as_str()
+                .is_some_and(|text| text.contains("pick"))
+        })
+        .expect("the title");
+    assert_eq!(title["text"], json!("# \\#1 pick"));
+}
+
+#[test]
+fn a_part_shown_on_a_condition_inside_a_template_still_reads_its_row() {
+    // The button sits in a column shown only for dear dishes. The column repeats over its `show` list, so A2UI reads
+    // the paths inside it from the one entry of that list: the entry carries the row's record and parts.
+    let mut value: Value =
+        serde_json::from_str(&common::example_text("app-cards.vbf.json")).expect("json");
+    let parts = value["parts"].as_array_mut().expect("parts");
+    let card = parts
+        .iter_mut()
+        .find(|part| part["id"] == "dish")
+        .expect("the card");
+    card["children"] = json!(["dish-name", "dish-price", "dish-actions"]);
+    parts.push(
+        json!({ "id": "dish-actions", "kind": "app:Column", "children": ["dish-add"],
+                       "visible": { "expr": "item.price > 2000" } }),
+    );
+    let file = vbf::File::from_value(value).expect("reads");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+
+    assert_eq!(
+        component(&messages, "p_dish_actions")["children"],
+        json!({ "path": "parts/dish-actions/show", "componentId": "p_dish_actionsShown" })
+    );
+    assert_eq!(
+        component(&messages, "p_dish_add")["action"],
+        json!({ "event": { "name": "dish-add", "context": { "record": { "@path": "id" } } } })
+    );
+    let rows = data(&messages)["parts"]["dishes"]["rows"]
+        .as_array()
+        .expect("rows")
+        .clone();
+    let shown = |row: &Value| row["parts"]["dish-actions"]["show"].clone();
+    // Risotto (d2) and Tart (d3) cost more than 20; Soup (d1) does not.
+    assert_eq!(rows[0]["id"], "d2");
+    assert_eq!(shown(&rows[0])[0]["id"], "d2");
+    assert_eq!(
+        shown(&rows[0])[0]["parts"]["dish-add"],
+        rows[0]["parts"]["dish-add"]
+    );
+    assert!(
+        shown(&rows[0])[0]["parts"].get("dish-name").is_none(),
+        "only the parts inside the column"
+    );
+    assert_eq!(rows[2]["id"], "d1");
+    assert_eq!(shown(&rows[2]), json!([]));
+}
+
+#[test]
+fn a_list_draws_each_record_with_its_template_filtered_and_sorted() {
+    let file = common::example("app-cards.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert_eq!(
+        component(&messages, "p_dishes"),
+        &json!({ "id": "p_dishes", "component": "Column", "children": ["p_dishesRows", "p_dishesEmpty"],
+                 "@metadata": { "extensions": { "vbf_visible": true } } })
+    );
+    let rows = component(&messages, "p_dishesRows");
+    assert_eq!(rows["component"], "List");
+    assert_eq!(
+        rows["children"],
+        json!({ "path": "/parts/dishes/rows", "componentId": "p_dish" })
+    );
+    assert!(
+        rows["@metadata"]["extensions"]["vbf_style"].is_array(),
+        "the list itself carries the style"
+    );
+    assert_eq!(component(&messages, "p_dish")["component"], "Card");
+    assert_eq!(component(&messages, "p_dish")["child"], "p_dishBody");
+    assert_eq!(
+        component(&messages, "p_dish_name"),
+        &json!({ "id": "p_dish_name", "component": "Text", "text": { "@path": "parts/dish-name/text" } })
+    );
+    assert_eq!(
+        component(&messages, "p_dish_add")["action"],
+        json!({ "event": { "name": "dish-add", "context": { "record": { "@path": "id" } } } })
+    );
+    assert_eq!(
+        component(&messages, "p_dishesEmptyText"),
+        &json!({ "id": "p_dishesEmptyText", "component": "Text", "text": "No dish has that name." })
+    );
+
+    let names = |messages: &[Value]| -> Vec<Value> {
+        data(messages)["parts"]["dishes"]["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .map(|row| row["parts"]["dish-name"]["text"].clone())
+            .collect()
+    };
+    assert_eq!(names(&messages), vec!["Risotto", "Tart", "Soup"]);
+    assert_eq!(data(&messages)["parts"]["dishes"]["rows"][0]["id"], "d2");
+    assert_eq!(data(&messages)["parts"]["dishes"]["empty"], json!([]));
+
+    let search = english().state(state(&json!({ "search": "o" })));
+    let messages = a2ui::screen(&file, "home", &search).expect("draws");
+    assert_eq!(names(&messages), vec!["Risotto", "Soup"]);
+
+    let none = english().state(state(&json!({ "search": "zzz" })));
+    let messages = a2ui::screen(&file, "home", &none).expect("draws");
+    assert_eq!(names(&messages), Vec::<Value>::new());
+    assert_eq!(data(&messages)["parts"]["dishes"]["empty"], json!([{}]));
+    assert_eq!(
+        component(&messages, "p_dish_name")["text"],
+        json!({ "@path": "parts/dish-name/text" }),
+        "the template is drawn even while no record is shown"
+    );
+}
+
+#[test]
+fn a_list_stops_at_its_limit() {
+    let mut value: Value =
+        serde_json::from_str(&common::example_text("app-cards.vbf.json")).expect("json");
+    value["parts"][2]["limit"] = json!(2);
+    value["parts"][2]["sort"] = json!({ "by": "name" });
+    let file = vbf::File::from_value(value).expect("reads");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    let ids: Vec<Value> = data(&messages)["parts"]["dishes"]["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| row["id"].clone())
+        .collect();
+    assert_eq!(ids, vec![json!("d2"), json!("d1")]);
+}
+
+#[test]
+fn a_style_with_a_condition_holds_only_for_the_rows_where_it_is_true() {
+    let file = common::example("app-cards.vbf.json");
+    let picked = english().state(state(&json!({ "picked": "d3" })));
+    let messages = a2ui::screen(&file, "home", &picked).expect("draws");
+    assert_eq!(
+        component(&messages, "p_dish")["@metadata"]["extensions"]["vbf_style"],
+        json!([{ "padding": 16 },
+               { "when": { "@path": "parts/dish/when/0" }, "style": { "outline": "2px solid currentColor" } }])
+    );
+    let rows = data(&messages)["parts"]["dishes"]["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| (row["id"].clone(), row["parts"]["dish"]["when"].clone()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        rows,
+        vec![
+            (json!("d2"), json!([false])),
+            (json!("d3"), json!([true])),
+            (json!("d1"), json!([false]))
+        ]
+    );
+}
+
+#[test]
+fn a_screen_may_leave_its_title_out_and_a_search_box_its_label() {
+    let file = common::example("app-parts.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    let root = component(&messages, "root");
+    assert!(
+        !root["children"]
+            .as_array()
+            .expect("children")
+            .contains(&json!("p_homeTitle"))
+    );
+
+    let file = common::example("app-cards.vbf.json");
+    let messages = a2ui::screen(&file, "home", &english()).expect("draws");
+    assert_eq!(
+        component(&messages, "p_search"),
+        &json!({ "id": "p_search", "component": "TextField", "label": "Search", "placeholder": "Search the menu",
+                 "value": { "@path": "/state/search" },
+                 "@metadata": { "extensions": { "vbf_label_hidden": true } } })
+    );
+}
+
+#[test]
+fn a_button_stands_out_as_its_variant_says() {
+    let file = common::example("app-form.vbf.json");
+    let messages = a2ui::screen(&file, "edit", &english()).expect("draws");
+    assert_eq!(component(&messages, "p_edit_save")["variant"], "primary");
+    assert_eq!(component(&messages, "p_edit_back")["variant"], "borderless");
+    assert!(
+        component(&messages, "p_edit_remove")
+            .get("variant")
+            .is_none()
+    );
+}
+
+#[test]
+fn a_button_shows_an_icon_and_computed_words_and_an_icon_may_be_drawn() {
+    let file = common::example("app-shop.vbf.json");
+    let place = Options::new(Locale::new(Language::Portuguese, "BRL"));
+    let messages = a2ui::screen(&file, "home", &place).expect("draws");
+    let bag = json!({ "svgPath": "M6 7h12l-1 13H7L6 7zm3 0a3 3 0 0 1 6 0" });
+
+    // Icon and words, side by side; the words come from the expression.
+    assert_eq!(component(&messages, "p_cart")["child"], "p_cartFace");
+    assert_eq!(
+        component(&messages, "p_cartFace"),
+        &json!({ "id": "p_cartFace", "component": "Row", "children": ["p_cartIcon", "p_cartLabel"],
+                 "align": "center" })
+    );
+    assert_eq!(
+        component(&messages, "p_cartIcon"),
+        &json!({ "id": "p_cartIcon", "component": "Icon", "name": bag })
+    );
+    assert_eq!(
+        component(&messages, "p_cartLabel")["text"],
+        json!({ "@path": "/parts/cart/label" })
+    );
+    assert_eq!(data(&messages)["parts"]["cart"]["label"], "Cart (0)");
+
+    // The icon alone, its words kept for assistive technology.
+    let saved = component(&messages, "p_saved");
+    assert_eq!(saved["child"], "p_savedIcon");
+    assert_eq!(saved["@accessibility"], json!({ "label": "Saved" }));
+    assert_eq!(saved["variant"], "borderless");
+    assert_eq!(component(&messages, "p_savedIcon")["name"], "favorite");
+
+    // Prices are written as the place writes money.
+    let prices: Vec<Value> = data(&messages)["parts"]["items"]["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| row["parts"]["item-price"]["text"].clone())
+        .collect();
+    assert_eq!(prices, vec![json!("R$ 89,90"), json!("R$ 189,00")]);
+
+    let basket = a2ui::screen(&file, "basket", &place).expect("draws");
+    assert_eq!(component(&basket, "p_drawn")["name"], bag);
+    assert_eq!(data(&basket)["parts"]["total"]["text"], "Total R$ 0,00");
 }

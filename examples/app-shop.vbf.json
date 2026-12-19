@@ -1,0 +1,82 @@
+{
+  "$schema": "vbf/0",
+  "name": "Shop",
+  "uses": ["app@0.1.0"],
+  "needs": ["data"],
+  "data": {
+    "Item": {
+      "fields": {
+        "name": { "type": "string", "required": true },
+        "price": { "type": "integer", "required": true }
+      },
+      "access": { "read": ["anyone"], "write": [] }
+    },
+    "Line": {
+      "fields": {
+        "item": { "type": "string", "required": true },
+        "price": { "type": "integer", "required": true }
+      },
+      "access": { "read": ["anyone"], "write": ["anyone"] }
+    }
+  },
+  "records": {
+    "Item": [
+      { "id": "vase", "name": "Clay vase", "price": 8990 },
+      { "id": "lamp", "name": "Bamboo lamp", "price": 18900 }
+    ],
+    "Line": []
+  },
+  "parts": [
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Shop",
+      "start": true,
+      "hide_title": true,
+      "children": ["bar", "items"]
+    },
+    { "id": "bar", "kind": "app:Row", "children": ["brand", "cart", "saved"] },
+    { "id": "brand", "kind": "app:Text", "text": "Shop" },
+    {
+      "id": "cart",
+      "kind": "app:Button",
+      "icon": { "path": "M6 7h12l-1 13H7L6 7zm3 0a3 3 0 0 1 6 0" },
+      "value": { "expr": "'Cart (' + string(size(records.Line)) + ')'" },
+      "on": { "go": "basket" }
+    },
+    {
+      "id": "saved",
+      "kind": "app:Button",
+      "icon": "favorite",
+      "label": "Saved",
+      "label_hidden": true,
+      "variant": "plain",
+      "on": { "go": "basket" }
+    },
+    { "id": "items", "kind": "app:List", "source": "Item", "template": "item" },
+    { "id": "item", "kind": "app:Card", "children": ["item-name", "item-price", "item-add"] },
+    { "id": "item-name", "kind": "app:Text", "value": { "expr": "item.name" } },
+    { "id": "item-price", "kind": "app:Text", "value": { "expr": "money(item.price)" } },
+    {
+      "id": "item-add",
+      "kind": "app:Button",
+      "icon": "add",
+      "label": "Add",
+      "variant": "primary",
+      "on": { "save": "Line", "values": { "item": { "expr": "item.id" }, "price": { "expr": "item.price" } } }
+    },
+    { "id": "basket", "kind": "app:Screen", "title": "Cart", "children": ["total", "drawn", "back"] },
+    {
+      "id": "total",
+      "kind": "app:Text",
+      "value": { "expr": "'Total ' + money(sum(records.Line.map(l, l.price)))" }
+    },
+    {
+      "id": "drawn",
+      "kind": "app:Icon",
+      "name": { "path": "M6 7h12l-1 13H7L6 7zm3 0a3 3 0 0 1 6 0" },
+      "label": "Bag"
+    },
+    { "id": "back", "kind": "app:Button", "icon": "arrowBack", "label": "Back", "on": { "back": true } }
+  ]
+}

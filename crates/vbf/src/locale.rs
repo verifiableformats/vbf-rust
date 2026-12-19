@@ -56,7 +56,7 @@ impl FromStr for Language {
 /// Where a file is used: the language its screens speak and the currency its prices are in.
 ///
 /// Prices in a file are whole numbers of cents of the currency.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Locale {
     language: Language,
     currency: String,

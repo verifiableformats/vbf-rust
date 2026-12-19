@@ -303,7 +303,9 @@ impl Session {
     fn scope(&self) -> Result<Scope, RunError> {
         let frame = self.top()?;
         let state = a2ui::state(self.part(&frame.screen)?, Some(&frame.state));
-        Ok(Scope::new(&self.readable(), self.user.as_ref()).with("state", Value::Object(state)))
+        Ok(Scope::new(&self.readable(), self.user.as_ref())
+            .place(self.locale.clone())
+            .with("state", Value::Object(state)))
     }
 
     fn part(&self, id: &str) -> Result<Part<'_>, RunError> {
@@ -393,8 +395,19 @@ impl Session {
         match (kind.as_str(), what) {
             ("app:Button", None) => {
                 let action = part.get("on").cloned().unwrap_or(Value::Null);
-                self.act(id, &action, None, outcome)?;
+                // A button drawn for each record of a list acts on the record of its row.
+                let mut item = None;
+                if let (Some(source), Some(record)) = (self.drawn_for(id), context.get("record")) {
+                    let Some(record) = self.record(&source, record) else {
+                        outcome.says.push(self.locale.words().no_record.to_owned());
+                        return Ok(());
+                    };
+                    item = Some(record.clone());
+                }
+                self.act(id, &action, item.as_ref(), outcome)?;
             }
+            // The renderer opens a modal; its button only says so.
+            ("app:Modal", None) => {}
             ("app:List" | "workspace:Table" | "workspace:Board" | "workspace:Calendar", None) => {
                 let Some(action) = part.get("on_select").cloned() else {
                     return Err(unsupported("a selection"));
@@ -440,6 +453,20 @@ impl Session {
             _ => return Err(unsupported("an event")),
         }
         Ok(())
+    }
+
+    /// The entity of the list whose template holds this part, when a list draws it for each record.
+    fn drawn_for(&self, id: &str) -> Option<String> {
+        let mut inside = id;
+        // A file the verifier accepted holds no loop of parts; the bound keeps a file it did not check from one.
+        for _ in 0..self.file.parts().count() {
+            let holder = self.file.holder(inside)?;
+            if holder.kind() == "app:List" && holder.text("template") == Some(inside) {
+                return holder.text("source").map(str::to_owned);
+            }
+            inside = holder.id();
+        }
+        None
     }
 
     /// A record of an entity, by its id.
@@ -524,6 +551,10 @@ impl Session {
             return Ok(self.write(entity, record.as_ref(), values, outcome));
         }
         if let Some(entity) = action.get("remove").and_then(Value::as_str) {
+            if let Some(matches) = action.get("where") {
+                let ids = self.matching(part, entity, matches, &scope)?;
+                return Ok(self.remove_all(entity, &ids, outcome));
+            }
             let record = value(action.get("record").unwrap_or(&Value::Null))?;
             return Ok(self.remove(entity, &record, outcome));
         }
@@ -595,6 +626,56 @@ impl Session {
         }
         outcome.says.push(self.locale.words().no_record.to_owned());
         false
+    }
+
+    /// The ids of the records of an entity the person may read for which an expression holds, reading each as `item`.
+    fn matching(
+        &self,
+        part: &str,
+        entity: &str,
+        matches: &Value,
+        scope: &Scope,
+    ) -> Result<Vec<Value>, RunError> {
+        let mut ids = Vec::new();
+        let readable = self.readable();
+        for record in readable
+            .get(entity)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let holds = scope
+                .clone()
+                .with("item", record.clone())
+                .holds(Some(matches))
+                .map_err(|says| RunError::Expression {
+                    part: part.to_owned(),
+                    says,
+                })?;
+            if holds {
+                ids.push(record.get("id").cloned().unwrap_or(Value::Null));
+            }
+        }
+        Ok(ids)
+    }
+
+    /// Removes every record of an entity with one of these ids, when the person may write it. Finding none to remove
+    /// is not a failure: an empty cart stays empty.
+    fn remove_all(&mut self, entity: &str, ids: &[Value], outcome: &mut Outcome) -> bool {
+        if !self.may(entity, "write") {
+            outcome
+                .says
+                .push(self.locale.words().may_not_write.to_owned());
+            return false;
+        }
+        if let Some(records) = self.records.get_mut(entity).and_then(Value::as_array_mut) {
+            let before = records.len();
+            records.retain(|kept| !ids.iter().any(|id| kept.get("id") == Some(id)));
+            if records.len() < before {
+                outcome.saved = true;
+            }
+        }
+        true
     }
 
     /// Whether every linked field among the values points to a record the session has.

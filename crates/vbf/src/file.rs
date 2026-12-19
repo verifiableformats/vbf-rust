@@ -175,6 +175,21 @@ impl File {
         })
     }
 
+    /// The part that holds this one: the screen or container that shows it, or the list that draws it for each record.
+    pub fn holder(&self, id: &str) -> Option<Part<'_>> {
+        self.parts().find(|part| {
+            part.texts("children").contains(&id)
+                || part.text("template") == Some(id)
+                || part
+                    .get("tabs")
+                    .and_then(Value::as_array)
+                    .is_some_and(|tabs| {
+                        tabs.iter()
+                            .any(|tab| tab.get("child").and_then(Value::as_str) == Some(id))
+                    })
+        })
+    }
+
     /// The screens, in the order of the file.
     pub fn screens(&self) -> Vec<Part<'_>> {
         self.parts()

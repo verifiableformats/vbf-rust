@@ -11,13 +11,14 @@
 //! | `/state`          | The state of the screen; fields are bound to it.                                  |
 //! | `/views/<part>`   | What a person sets that is not state: a table's `query`, a choice of one's `value`. |
 //! | `/parts/<part>`   | What a part shows: rows, lanes, computed texts, and whether checks hold.          |
+//! | `.../rows/<n>/parts` | What the parts a list draws for each record show, bound from inside the row.  |
 //!
 //! Pressing something sends an A2UI event whose name is the id of the part, so the runtime finds the action in the
 //! file ([`crate::run::Session`] runs them):
 //!
 //! | Event name     | Sent by                                         | Context                                  |
 //! | -------------- | ----------------------------------------------- | ---------------------------------------- |
-//! | a button's id  | `app:Button`                                    | nothing                                  |
+//! | a button's id  | `app:Button`                                    | nothing, or `record` when a list draws it |
 //! | a part's id    | a row, card or entry of a list, table, board or calendar with `on_select` | `record`       |
 //! | `<board>.move` | the buttons that move a card of a `workspace:Board` | `record` and the lane's `value`      |
 //! | `<cal>.month`  | the buttons beside the title of a `workspace:Calendar` | `shift`: `-1` or `1`              |
@@ -26,8 +27,15 @@
 //! | `<menu>.close` | the item surface                                | nothing                                  |
 //! | a cart's id    | the pay button of a `food:Cart`                 | `table`, when the screen has one         |
 //! | a kitchen's id | an order of a `food:Kitchen`                    | `order` and its next `status`            |
+//! | a modal's id   | the button that opens an `app:Modal`            | nothing: the renderer opens it           |
+//!
+//! How a file looks travels in the extensions A2UI leaves to renderers, so a renderer that does not know them still
+//! draws every part: the surface's `metadata.extensions.vbf_design` holds the file's `app:Design`, and a component's
+//! `@metadata.extensions.vbf_style` the styles of the part it draws ([`design`]). A style that holds only while a
+//! condition is true carries `when`, a binding to whether it does, kept at `/parts/<part>/when/<n>`.
 
 mod app;
+mod design;
 mod food;
 mod workspace;
 
@@ -188,21 +196,28 @@ pub(crate) fn surface(file: &File, id: &str, options: &Options) -> Result<Surfac
         file,
         options,
         scope: Scope::new(&records(file, options), options.user.as_ref())
+            .place(options.locale.clone())
             .with("state", Value::Object(state.clone())),
         state,
+        lenient: false,
     };
-    let mut surface = Surface::default();
-    let title = format!("{}Title", component_id(id));
-    let mut children = vec![Value::String(title.clone())];
-    surface.add(json!({
-        "id": title,
-        "component": "Text",
-        "text": format!("# {}", part.text("title").unwrap_or(id)),
-    }));
+    let mut surface = Surface::for_file(file);
+    let mut children = Vec::new();
+    if part.get("hide_title") != Some(&Value::Bool(true)) {
+        let title = format!("{}Title", component_id(id));
+        children.push(Value::String(title.clone()));
+        surface.add(json!({
+            "id": title,
+            "component": "Text",
+            "text": format!("# {}", as_written(part.text("title").unwrap_or(id))),
+        }));
+    }
     for child in part.texts("children") {
         children.push(Value::String(draw.child(&mut surface, child)?));
     }
     surface.add(json!({ "id": "root", "component": "Column", "children": children }));
+    let styles = draw.styles(&mut surface, part)?;
+    surface.style("root", styles);
     surface
         .data
         .insert("state".into(), Value::Object(draw.state.clone()));
@@ -278,8 +293,10 @@ pub fn item(
     let draw = Draw {
         file,
         options,
-        scope: Scope::new(&records(file, options), options.user.as_ref()),
+        scope: Scope::new(&records(file, options), options.user.as_ref())
+            .place(options.locale.clone()),
         state: Map::new(),
+        lenient: false,
     };
     food::item(&draw, part, item)
 }
@@ -291,6 +308,9 @@ struct Draw<'a> {
     /// What expressions read: the records, the person and the state of the screen.
     scope: Scope,
     state: Map<String, Value>,
+    /// Draws a part only for the shape of its components, with no record to read: an expression that fails gives
+    /// `null`, and a condition that fails does not hold.
+    lenient: bool,
 }
 
 impl<'a> Draw<'a> {
@@ -316,24 +336,43 @@ impl<'a> Draw<'a> {
             .map_or(&[], |entity| self.records(entity))
     }
 
+    /// The same screen, drawing for one record of a list, which expressions read as `item`; `None` draws for no
+    /// record, only for the shape of the components.
+    fn for_item(&self, item: Option<&Value>) -> Self {
+        Self {
+            file: self.file,
+            options: self.options,
+            scope: self
+                .scope
+                .clone()
+                .with("item", item.cloned().unwrap_or(Value::Null)),
+            state: self.state.clone(),
+            lenient: item.is_none(),
+        }
+    }
+
     /// The value of a field of a part that may be an expression.
     fn value(&self, part: Part<'_>, value: &Value) -> Result<Value, DrawError> {
-        self.scope
-            .value(value)
-            .map_err(|says| DrawError::Expression {
+        match self.scope.value(value) {
+            Ok(value) => Ok(value),
+            Err(_) if self.lenient => Ok(Value::Null),
+            Err(says) => Err(DrawError::Expression {
                 part: part.id().to_owned(),
                 says,
-            })
+            }),
+        }
     }
 
     /// Whether a condition of a part holds; a part without it holds.
     fn holds(&self, part: Part<'_>, field: &str) -> Result<bool, DrawError> {
-        self.scope
-            .holds(part.get(field))
-            .map_err(|says| DrawError::Expression {
+        match self.scope.holds(part.get(field)) {
+            Ok(holds) => Ok(holds),
+            Err(_) if self.lenient => Ok(false),
+            Err(says) => Err(DrawError::Expression {
                 part: part.id().to_owned(),
                 says,
-            })
+            }),
+        }
     }
 
     /// What a person set on a view of a part, such as the query of a table.
@@ -352,7 +391,8 @@ impl<'a> Draw<'a> {
             self.part(surface, part, &cid)?;
             return Ok(cid);
         }
-        // A part that may be hidden sits in a column repeated over a list of none or one, which basic A2UI can do.
+        // A part that may be hidden sits in a column repeated over a list of none or one, which basic A2UI can do. The
+        // column says so, so a renderer that reads it can lay the part out as if the column were not there.
         let shown = format!("{cid}Shown");
         let show = if self.holds(part, "visible")? {
             json!([{}])
@@ -364,6 +404,7 @@ impl<'a> Draw<'a> {
             "id": cid,
             "component": "Column",
             "children": { "path": format!("/parts/{id}/show"), "componentId": shown },
+            "@metadata": { "extensions": { "vbf_visible": true } },
         }));
         self.part(surface, part, &shown)?;
         Ok(cid)
@@ -373,8 +414,14 @@ impl<'a> Draw<'a> {
         match part.kind() {
             "app:Text" => app::text_part(self, surface, part, cid)?,
             "app:Image" => app::image(self, surface, part, cid)?,
+            "app:Icon" => app::icon(surface, part, cid),
+            "app:Divider" => app::divider(surface, part, cid),
+            "app:Slider" => app::slider(self, surface, part, cid)?,
+            "app:Video" | "app:Audio" => app::media(self, surface, part, cid)?,
+            "app:Modal" => app::modal(self, surface, part, cid)?,
             "app:Button" => app::action_button(self, surface, part, cid)?,
-            "app:List" => app::list(self, surface, part, cid),
+            // A list styles the component that lays out its rows, which is not always `cid`.
+            "app:List" => return app::list(self, surface, part, cid),
             "app:Row" | "app:Column" | "app:Card" => app::container(self, surface, part, cid)?,
             "app:Tabs" => app::tabs(self, surface, part, cid)?,
             "app:TextField" | "app:Choice" | "app:DateField" | "app:CheckBox" => {
@@ -394,7 +441,37 @@ impl<'a> Draw<'a> {
                 });
             }
         }
+        let styles = self.styles(surface, part)?;
+        surface.style(cid, styles);
         Ok(())
+    }
+
+    /// The styles a part is drawn with ([`design::styles`]). A style that holds only `when` a condition is true points
+    /// at whether it is, at `/parts/<part>/when/<n>`, so the renderer applies it while the value is `true`.
+    fn styles(&self, surface: &mut Surface, part: Part<'_>) -> Result<Vec<Value>, DrawError> {
+        let mut styles = design::styles(self.file, part);
+        let mut holds = Vec::new();
+        for style in &mut styles {
+            let Some(when) = style.get("when") else {
+                continue;
+            };
+            let at = format!("/parts/{}/when/{}", part.id(), holds.len());
+            holds.push(Value::Bool(match self.value(part, when)? {
+                Value::Bool(holds) => holds,
+                Value::Null if self.lenient => false,
+                other => {
+                    return Err(DrawError::Expression {
+                        part: part.id().to_owned(),
+                        says: format!("{other} is not true or false"),
+                    });
+                }
+            }));
+            style["when"] = path(&at);
+        }
+        if !holds.is_empty() {
+            surface.part_data(part.id(), "when", Value::Array(holds));
+        }
+        Ok(styles)
     }
 }
 
@@ -406,11 +483,36 @@ impl<'a> Draw<'a> {
 pub(crate) struct Surface {
     components: Vec<Value>,
     data: Map<String, Value>,
+    /// The file's design, which the surface carries for the renderer.
+    design: Option<Value>,
 }
 
 impl Surface {
+    /// An empty surface of a file, carrying its design.
+    fn for_file(file: &File) -> Self {
+        Self {
+            design: design::design(file),
+            ..Self::default()
+        }
+    }
+
     fn add(&mut self, component: Value) {
         self.components.push(component);
+    }
+
+    /// Gives a component the styles it is drawn with; an empty list gives it none.
+    fn style(&mut self, cid: &str, styles: Vec<Value>) {
+        if styles.is_empty() {
+            return;
+        }
+        if let Some(component) = self
+            .components
+            .iter_mut()
+            .find(|component| component["id"] == cid)
+        {
+            // Other extensions of the component, such as a hidden label, stay.
+            component["@metadata"]["extensions"]["vbf_style"] = Value::Array(styles);
+        }
     }
 
     /// Sets data of the surface, at the top of its data model.
@@ -457,8 +559,12 @@ impl Surface {
             let root = self.components.remove(root);
             self.components.insert(0, root);
         }
+        let mut create = json!({ "surfaceId": id, "catalogId": CATALOG });
+        if let Some(design) = self.design {
+            create["metadata"] = json!({ "extensions": { "vbf_design": design } });
+        }
         vec![
-            json!({ "version": VERSION, "createSurface": { "surfaceId": id, "catalogId": CATALOG } }),
+            json!({ "version": VERSION, "createSurface": create }),
             json!({ "version": VERSION, "updateComponents": { "surfaceId": id, "components": self.components } }),
             json!({ "version": VERSION, "updateDataModel": { "surfaceId": id, "path": "/", "value": self.data } }),
         ]
@@ -477,6 +583,35 @@ fn component_id(part: &str) -> String {
 /// A text component.
 fn text(id: &str, text: impl Into<Value>) -> Value {
     json!({ "id": id, "component": "Text", "text": text.into() })
+}
+
+/// Words as a file writes them, made safe from the Markdown a `Text` reads: what would start a heading, a list, a
+/// quote or a table, and what would mark emphasis, code, a link or HTML, is escaped, so the words show as written.
+pub(super) fn as_written(words: &str) -> String {
+    let mut out = String::with_capacity(words.len() + 8);
+    for (index, line) in words.split('\n').enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        let body = line.trim_start();
+        out.push_str(&line[..line.len() - body.len()]);
+        let digits = body.chars().take_while(char::is_ascii_digit).count();
+        for (at, c) in body.char_indices() {
+            let starts_block = at == 0 && matches!(c, '#' | '>' | '-' | '+' | '=' | '|');
+            let ends_number = digits > 0 && at == digits && matches!(c, '.' | ')');
+            if starts_block
+                || ends_number
+                || matches!(
+                    c,
+                    '\\' | '*' | '_' | '`' | '[' | ']' | '<' | '>' | '~' | '|' | '&'
+                )
+            {
+                out.push('\\');
+            }
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// A binding to a path of the data model.
@@ -500,5 +635,9 @@ fn button(surface: &mut Surface, id: &str, label: impl Into<Value>, action: Valu
         component["variant"] = json!("primary");
     }
     surface.add(component);
+    let label = match label.into() {
+        Value::String(words) => Value::String(as_written(&words)),
+        bound => bound,
+    };
     surface.add(text(&label_id, label));
 }

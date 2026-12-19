@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Draw, DrawError, Surface, button, component_id, event, path, text};
+use super::{Draw, DrawError, Surface, as_written, button, component_id, event, path, text};
 use crate::file::Part;
 use crate::locale::Locale;
 use crate::words::sections;
@@ -89,7 +89,7 @@ pub(super) fn menu(draw: &Draw<'_>, surface: &mut Surface, part: Part<'_>) {
         let title = format!("{section}Title");
         let list_id = format!("{section}Items");
         surface.add(json!({ "id": section, "component": "Column", "children": [title, list_id] }));
-        surface.add(text(&title, format!("## {name}")));
+        surface.add(text(&title, format!("## {}", as_written(name))));
         surface.add(json!({
             "id": list_id,
             "component": "List",
@@ -164,7 +164,7 @@ pub(super) fn item(draw: &Draw<'_>, part: Part<'_>, id: &str) -> Result<Vec<Valu
         .ok_or_else(|| DrawError::NoItem(id.to_owned()))?;
 
     let base = format!("{}Item", component_id(menu));
-    let mut surface = Surface::default();
+    let mut surface = Surface::for_file(draw.file);
     let mut children = Vec::new();
     let mut add = |surface: &mut Surface, component: Value| {
         children.push(component["id"].clone());
@@ -174,7 +174,7 @@ pub(super) fn item(draw: &Draw<'_>, part: Part<'_>, id: &str) -> Result<Vec<Valu
         &mut surface,
         text(
             &format!("{base}Name"),
-            format!("## {}", field(item, "name")),
+            format!("## {}", as_written(field(item, "name"))),
         ),
     );
     if !field(item, "description").is_empty() {

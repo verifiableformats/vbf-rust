@@ -27,7 +27,8 @@
       "id": "open",
       "kind": "workspace:Metric",
       "label": "Open",
-      "value": { "expr": "size(records.Task.filter(t, t.status != 'done'))" }
+      "value": { "expr": "size(records.Task.filter(t, t.status != 'done'))" },
+      "style": { "padding": 16, "borderRadius": 16, "backgroundColor": "#eef6f1" }
     },
     {
       "id": "late",
@@ -57,7 +58,8 @@
         { "value": "done", "label": "Done" }
       ],
       "move": true,
-      "on_select": { "go": "task", "with": { "task": { "expr": "item.id" } } }
+      "on_select": { "go": "task", "with": { "task": { "expr": "item.id" } } },
+      "style": { "gap": 12 }
     },
     {
       "id": "calendar",

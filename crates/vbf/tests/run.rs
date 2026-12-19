@@ -275,3 +275,77 @@ fn an_event_no_part_sends_is_an_error() {
         Err(RunError::NoPart("nothing".into()))
     );
 }
+
+#[test]
+fn opening_a_modal_changes_nothing() {
+    let mut session = session("app-parts.vbf.json");
+    let start = session.start().expect("starts");
+    let outcome = session
+        .event("more", &json!({}), &model(&start.messages))
+        .expect("runs");
+    assert!(!outcome.saved);
+    assert_eq!(outcome.says, Vec::<String>::new());
+    assert!(
+        outcome
+            .messages
+            .iter()
+            .all(|message| message.get("createSurface").is_none())
+    );
+}
+
+#[test]
+fn a_button_drawn_for_each_record_acts_on_its_record() {
+    let mut session = session("app-cards.vbf.json");
+    let outcome = session.start().expect("starts");
+    let outcome = session
+        .event(
+            "dish-add",
+            &json!({ "record": "d3" }),
+            &model(&outcome.messages),
+        )
+        .expect("runs");
+    assert_eq!(model(&outcome.messages)["state"]["picked"], "d3");
+}
+
+#[test]
+fn remove_with_where_removes_every_record_that_matches() {
+    let mut session = session("core-actions.vbf.json").user(json!({ "id": "bo", "role": "staff" }));
+    let outcome = session.start().expect("starts");
+    let outcome = session
+        .event("add", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    let outcome = session
+        .event("back", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    let outcome = session
+        .event("add", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    let outcome = session
+        .event("back", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    assert_eq!(session.records()["Table"].as_array().unwrap().len(), 3);
+    let outcome = session
+        .event("clear", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    assert!(outcome.saved);
+    assert_eq!(
+        session.records()["Table"],
+        json!([{ "id": "t1", "label": "Table 1" }])
+    );
+
+    // Nothing left to remove is not a failure.
+    let outcome = session
+        .event("clear", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    assert_eq!(outcome.says, Vec::<String>::new());
+}
+
+#[test]
+fn remove_with_where_needs_a_role_that_may_write() {
+    let mut session = session("core-actions.vbf.json");
+    let outcome = session.start().expect("starts");
+    let outcome = session
+        .event("clear", &json!({}), &model(&outcome.messages))
+        .expect("runs");
+    assert_eq!(outcome.says, vec!["You may not change these records."]);
+}
