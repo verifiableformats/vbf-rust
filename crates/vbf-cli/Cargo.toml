@@ -1,6 +1,6 @@
 [package]
 name = "vbf-cli"
-description = "The `vbf` command: draw, explain and edit files in the Verifiable Build Format."
+description = "The `vbf` command: draw, explain, edit and publish files in the Verifiable Build Format."
 keywords = ["vbf", "a2ui", "cli"]
 categories = ["command-line-utilities"]
 readme = "../../README.md"

@@ -149,3 +149,146 @@ fn a_file_that_does_not_read_is_reported() {
         stderr(&output)
     );
 }
+
+const SITE: &str = "examples/site-roastery.vbf.json";
+
+/// A new empty folder for one test, under the system's temporary folder.
+fn scratch(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("vbf-cli-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).expect("the scratch folder is made");
+    folder
+}
+
+/// The smallest PNG: one pixel, 1 by 1.
+const PIXEL: &[u8] = &[
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+    0x89,
+];
+
+/// The roastery site beside its pictures, in a folder of its own.
+fn roastery(folder: &Path) -> PathBuf {
+    let file = folder.join("site.vbf.json");
+    fs::copy(root().join(SITE), &file).expect("the example is copied");
+    fs::create_dir_all(folder.join("images")).expect("the images folder is made");
+    for picture in ["images/icon.png", "images/bags.jpg"] {
+        fs::write(folder.join(picture), PIXEL).expect("the picture is written");
+    }
+    file
+}
+
+fn text(path: &Path) -> String {
+    fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+#[test]
+fn publish_writes_the_pages_the_sheet_and_the_pictures() {
+    let folder = scratch("publish");
+    let file = roastery(&folder);
+    let out = folder.join("public");
+    let output = vbf(&[
+        "publish",
+        file.to_str().unwrap(),
+        out.to_str().unwrap(),
+        "--currency",
+        "BRL",
+        "--lang",
+        "pt-BR",
+        "--address",
+        "https://example.org",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let home = text(&out.join("index.html"));
+    assert!(home.starts_with("<!doctype html>"), "{home}");
+    assert!(home.contains("<html lang=\"pt-BR\">"), "{home}");
+    assert!(home.contains("width=\"1\" height=\"1\""), "{home}");
+    assert!(out.join("about/index.html").is_file());
+    assert!(out.join("404.html").is_file());
+    assert!(text(&out.join("site.css")).contains(":root"));
+    assert!(text(&out.join("sitemap.xml")).contains("https://example.org/about/"));
+    assert!(text(&out.join("robots.txt")).contains("Sitemap: https://example.org/sitemap.xml"));
+    assert_eq!(fs::read(out.join("images/bags.jpg")).unwrap(), PIXEL);
+    assert_eq!(fs::read(out.join("images/icon.png")).unwrap(), PIXEL);
+    assert!(
+        stdout(&output).contains("index.html"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn publish_in_preview_marks_parts_and_keeps_search_engines_out() {
+    let folder = scratch("preview");
+    let file = roastery(&folder);
+    let out = folder.join("preview");
+    let output = vbf(&[
+        "publish",
+        file.to_str().unwrap(),
+        out.to_str().unwrap(),
+        "--currency",
+        "BRL",
+        "--preview",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let home = text(&out.join("index.html"));
+    assert!(home.contains("data-vbf-part="), "{home}");
+    assert!(home.contains("noindex"), "{home}");
+    assert!(!out.join("sitemap.xml").exists());
+}
+
+#[test]
+fn publish_refuses_a_folder_that_already_holds_files() {
+    let folder = scratch("full");
+    let file = roastery(&folder);
+    let output = vbf(&[
+        "publish",
+        file.to_str().unwrap(),
+        folder.to_str().unwrap(),
+        "--currency",
+        "BRL",
+    ]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("not empty"), "{}", stderr(&output));
+    assert!(!folder.join("index.html").exists());
+}
+
+#[test]
+fn publish_says_which_picture_is_missing_and_writes_nothing() {
+    let folder = scratch("missing");
+    let file = roastery(&folder);
+    fs::remove_file(folder.join("images/bags.jpg")).unwrap();
+    let out = folder.join("public");
+    let output = vbf(&[
+        "publish",
+        file.to_str().unwrap(),
+        out.to_str().unwrap(),
+        "--currency",
+        "BRL",
+    ]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("images/bags.jpg"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!out.join("index.html").exists());
+}
+
+#[test]
+fn publish_refuses_an_address_that_is_not_https() {
+    let folder = scratch("address");
+    let file = roastery(&folder);
+    let out = folder.join("public");
+    let output = vbf(&[
+        "publish",
+        file.to_str().unwrap(),
+        out.to_str().unwrap(),
+        "--currency",
+        "BRL",
+        "--address",
+        "http://example.org",
+    ]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("https"), "{}", stderr(&output));
+}

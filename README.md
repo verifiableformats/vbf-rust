@@ -103,7 +103,11 @@ vbf explain restaurant-menu.vbf.json --lang pt-BR
 vbf screen restaurant-menu.vbf.json menu --currency BRL --lang pt-BR --table t1
 vbf item restaurant-menu.vbf.json dishes burger --currency BRL
 vbf edit restaurant-menu.vbf.json price.patch.json > edited.vbf.json
+vbf publish site-roastery.vbf.json public/ --currency BRL --lang pt-BR --address https://example.org
 ```
+
+`vbf publish` writes the site into a folder that is new or empty, with the pictures the pages show copied from beside
+the file, and writes nothing when a page or a picture fails.
 
 ## Development
 
