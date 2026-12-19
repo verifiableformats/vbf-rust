@@ -40,6 +40,10 @@ the runtime finds the action in the file; the events are listed in the documenta
 looks, in CSS, travels in A2UI extensions: the surface's `vbf_design` holds the design and each component's `vbf_style`
 the styles of its part, so a renderer that does not know them still draws every part.
 
+The `css` module writes those styles as CSS: the sheet of a design and the classes of each part's styles. Every rule
+that moves something plays only for people who have not asked for less motion, and an effect that follows scrolling
+plays only where the browser can.
+
 ## Running a file
 
 A session runs a file for one person: it draws the screen that opens first, runs the actions of the parts people
@@ -69,6 +73,31 @@ cargo build -p vbf-wasm --target wasm32-unknown-unknown --release
 wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/release/vbf_wasm.wasm
 ```
 
+## Publishing a site
+
+A file whose screens have addresses is also a site. `html::publish` writes each screen as a page of plain HTML at its
+address, with one style sheet and no script, so the site is read the same by people, search engines and machines that
+fetch it. Expressions are worked out when the site is published, links between screens become links between pages,
+and a screen at `/404` becomes the page a host shows for an address it does not have.
+
+```rust
+use vbf::html::{self, Flavor, Options};
+
+let read = |name: &str| std::fs::read(name).ok();
+let options = Options::new(Locale::new(Language::English, "USD"))
+    .address("https://example.org") // canonical links, a sitemap and og:image
+    .reader(&read);                 // the width and height of each image
+let output = html::publish(&file, &options)?;
+for (name, text) in &output.files { /* index.html, about/index.html, site.css, robots.txt, ... */ }
+for name in &output.assets { /* images the pages show, to copy beside them */ }
+```
+
+The pages are in the language the design says its words are written in, with its currency; the locale of the options
+is used where the design says nothing.
+
+`Flavor::Preview` marks each element with the part it comes from and asks search engines not to index the pages, for
+an editor that shows the site while it is made; `html::publish_page` writes one page of it.
+
 ## The command
 
 ```sh
@@ -77,7 +106,11 @@ vbf explain restaurant-menu.vbf.json --lang pt-BR
 vbf screen restaurant-menu.vbf.json menu --currency BRL --lang pt-BR --table t1
 vbf item restaurant-menu.vbf.json dishes burger --currency BRL
 vbf edit restaurant-menu.vbf.json price.patch.json > edited.vbf.json
+vbf publish site-roastery.vbf.json public/ --currency BRL --lang pt-BR --address https://example.org
 ```
+
+`vbf publish` writes the site into a folder that is new or empty, with the pictures the pages show copied from beside
+the file, and writes nothing when a page or a picture fails.
 
 ## Development
 

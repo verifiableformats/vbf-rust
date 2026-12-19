@@ -10,7 +10,7 @@ use crate::file::{File, Part};
 
 /// What a surface carries of the file's design: its variables, the style of the app, its named styles with those of
 /// the kinds, its keyframes and its fonts. A file without a design gives none.
-pub(super) fn design(file: &File) -> Option<Value> {
+pub(crate) fn design(file: &File) -> Option<Value> {
     let design = file.parts().find(|part| part.kind() == "app:Design")?;
     let mut carried = Map::new();
     for field in ["variables", "app", "keyframes", "fonts"] {
@@ -31,7 +31,7 @@ pub(super) fn design(file: &File) -> Option<Value> {
 }
 
 /// The styles a part is drawn with, in order: the style of its kind, when the design has one, then its own.
-pub(super) fn styles(file: &File, part: Part<'_>) -> Vec<Value> {
+pub(crate) fn styles(file: &File, part: Part<'_>) -> Vec<Value> {
     let mut styles = kind(file, part.kind());
     match part.get("style") {
         Some(Value::Array(own)) => styles.extend(own.iter().cloned()),
@@ -42,7 +42,7 @@ pub(super) fn styles(file: &File, part: Part<'_>) -> Vec<Value> {
 }
 
 /// The style of a kind of part, as a list of its name, or an empty list when the design has none.
-pub(super) fn kind(file: &File, kind: &str) -> Vec<Value> {
+pub(crate) fn kind(file: &File, kind: &str) -> Vec<Value> {
     let declared = file
         .parts()
         .find(|part| part.kind() == "app:Design")

@@ -1,0 +1,47 @@
+{
+  "$schema": "vbf/0",
+  "name": "Grão Fino",
+  "uses": ["app@0.1.0"],
+  "parts": [
+    {
+      "id": "design",
+      "kind": "app:Design",
+      "language": "pt-BR",
+      "currency": "BRL",
+      "icon": "images/icon.png",
+      "app": { "fontFamily": "system-ui, sans-serif" },
+      "keyframes": { "rise": { "from": { "opacity": 0, "translate": "0 16px" }, "to": { "opacity": 1 } } }
+    },
+    {
+      "id": "home",
+      "kind": "app:Screen",
+      "title": "Grão Fino",
+      "path": "/",
+      "description": "Small-batch coffee, roasted every Tuesday.",
+      "image": "https://example.com/bags.jpg",
+      "start": true,
+      "children": ["welcome", "to-about"]
+    },
+    {
+      "id": "welcome",
+      "kind": "app:Text",
+      "text": "Roasted every Tuesday.",
+      "style": {
+        "animation": "rise linear",
+        "animationTimeline": "view()",
+        "animationRange": "entry 0% cover 30%",
+        "viewTransitionName": "welcome"
+      }
+    },
+    { "id": "to-about", "kind": "app:Button", "label": "About us", "on": { "go": "about" } },
+    {
+      "id": "about",
+      "kind": "app:Screen",
+      "title": "About us",
+      "path": "/about/the-roastery",
+      "image": "images/roastery.jpg",
+      "children": ["story"]
+    },
+    { "id": "story", "kind": "app:Text", "text": "Two people and one roaster." }
+  ]
+}
