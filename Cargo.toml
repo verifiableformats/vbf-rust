@@ -14,9 +14,9 @@ homepage = "https://verifiableformats.org/vbf"
 vbf = { path = "crates/vbf", version = "0.1.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-json-patch = { version = "5", default-features = false }
+json-patch = { version = "6", default-features = false }
 clap = { version = "4", features = ["derive"] }
-jsonschema = "0.65"
+jsonschema = "0.68"
 cel = { version = "0.16.1", default-features = false, features = ["regex", "json"] }
 
 [workspace.lints.rust]
